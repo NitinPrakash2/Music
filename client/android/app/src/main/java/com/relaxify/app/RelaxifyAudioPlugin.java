@@ -1,9 +1,16 @@
 package com.relaxify.app;
 
+import android.Manifest;
 import android.app.DownloadManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
+
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -36,6 +43,65 @@ import okhttp3.ResponseBody;
 public class RelaxifyAudioPlugin extends Plugin {
     private static final ExecutorService executor = Executors.newCachedThreadPool();
     private static volatile boolean initialized = false;
+    private static volatile java.lang.ref.WeakReference<RelaxifyAudioPlugin> activePlugin = null;
+
+    @Override
+    public void load() {
+        super.load();
+        activePlugin = new java.lang.ref.WeakReference<>(this);
+    }
+
+    public static void emitMediaAction(String action, long seekMs) {
+        RelaxifyAudioPlugin plugin = activePlugin != null ? activePlugin.get() : null;
+        if (plugin != null) {
+            JSObject data = new JSObject();
+            data.put("action", action);
+            if (seekMs >= 0) data.put("seekMs", seekMs);
+            plugin.notifyListeners("mediaAction", data);
+        }
+    }
+
+    private void ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && getActivity() != null) {
+            if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                    getActivity(),
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    1002
+                );
+            }
+        }
+    }
+
+    @PluginMethod
+    public void updateMediaState(PluginCall call) {
+        ensureNotificationPermission();
+        Context ctx = getContext();
+        Intent intent = new Intent(ctx, RelaxifyMediaService.class);
+        intent.setAction(RelaxifyMediaService.ACTION_UPDATE);
+        intent.putExtra("title", call.getString("title", "Relaxify"));
+        intent.putExtra("artist", call.getString("artist", ""));
+        intent.putExtra("thumbnail", call.getString("thumbnail", ""));
+        intent.putExtra("isPlaying", Boolean.TRUE.equals(call.getBoolean("isPlaying", false)));
+        intent.putExtra("positionMs", call.getDouble("positionMs", 0.0).longValue());
+        intent.putExtra("durationMs", call.getDouble("durationMs", 0.0).longValue());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(intent);
+        } else {
+            ctx.startService(intent);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stopMediaService(PluginCall call) {
+        Context ctx = getContext();
+        Intent intent = new Intent(ctx, RelaxifyMediaService.class);
+        intent.setAction(RelaxifyMediaService.ACTION_STOP);
+        ctx.startService(intent);
+        call.resolve();
+    }
 
     private static synchronized void ensureInit() {
         if (initialized) return;

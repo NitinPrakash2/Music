@@ -28,3 +28,21 @@ export const triggerTrackDownload = async (item, apiBase = '') => {
   a.click();
   a.remove();
 };
+
+export const updateNativeMediaState = (state) => {
+  if (!isNativeAndroid()) return;
+  RelaxifyAudio.updateMediaState(state).catch(() => {});
+};
+
+export const stopNativeMediaService = () => {
+  if (!isNativeAndroid()) return;
+  RelaxifyAudio.stopMediaService().catch(() => {});
+};
+
+export const onNativeMediaAction = (handler) => {
+  if (!isNativeAndroid()) return () => {};
+  const listenerPromise = RelaxifyAudio.addListener('mediaAction', handler);
+  return () => {
+    listenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
+  };
+};

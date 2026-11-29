@@ -6,7 +6,7 @@ import {
   Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music
 } from 'lucide-react'
 import TrackMenu from './TrackMenu'
-import { resolveStreamUrl, triggerTrackDownload } from './nativeAudio'
+import { resolveStreamUrl, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction } from './nativeAudio'
 import Home from './Home'
 import Search from './Search'
 import Playlist from './Playlist'
@@ -94,6 +94,9 @@ function AppInner() {
   const [sleepPendingMin, setSleepPendingMin] = useState(null)
   const sleepEndOfTrackRef = useRef(false)
   const sleepFinishTrackRef = useRef(false)
+  const preloadedStreamRef = useRef({ videoId: null, url: null, expiresAt: 0 })
+  const playNextRef = useRef(null)
+  const playPrevRef = useRef(null)
   const contentRef = useRef(null)
   const pullStartYRef = useRef(null)
   const pullYRef = useRef(0)
@@ -261,6 +264,39 @@ function AppInner() {
       activeLyricRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }, [activeLyricIdx, showLyrics, showCard])
+
+  // Sync native Android Foreground Media Service & lock-screen notification
+  useEffect(() => {
+    if (!activeItem?.videoId) return
+    const posMs = Number.isFinite(audioRef.current?.currentTime) ? audioRef.current.currentTime * 1000 : 0
+    const durMs = Number.isFinite(audioRef.current?.duration) ? audioRef.current.duration * 1000 : 0
+    updateNativeMediaState({
+      title: activeItem.title || 'Relaxify',
+      artist: activeItem.channel || '',
+      thumbnail: activeItem.thumbnail || '',
+      isPlaying,
+      positionMs: posMs,
+      durationMs: durMs,
+    })
+  }, [activeItem?.videoId, isPlaying, duration])
+
+  // Listen to Play/Pause/Next/Prev/Seek actions from Android notification & lock screen
+  useEffect(() => {
+    return onNativeMediaAction(({ action, seekMs }) => {
+      if (action === 'play') {
+        audioRef.current?.play().then(() => setIsPlaying(true)).catch(() => {})
+      } else if (action === 'pause') {
+        audioRef.current?.pause()
+        setIsPlaying(false)
+      } else if (action === 'next') {
+        playNextRef.current?.()
+      } else if (action === 'prev') {
+        playPrevRef.current?.()
+      } else if (action === 'seek' && typeof seekMs === 'number' && audioRef.current) {
+        audioRef.current.currentTime = seekMs / 1000
+      }
+    })
+  }, [])
 
   // Keep refs in sync with state so closures always read current values
   useEffect(() => { queueRef.current = queue }, [queue])
@@ -653,6 +689,21 @@ function AppInner() {
 
     const cacheKey = `rx_blob_${item.videoId}`
     const cachedUrl = sessionStorage.getItem(cacheKey)
+    const preloaded = preloadedStreamRef.current?.videoId === item.videoId && preloadedStreamRef.current.expiresAt > Date.now()
+      ? preloadedStreamRef.current.url
+      : null
+
+    const preloadNextInQueue = () => {
+      const q = queueRef.current || []
+      const idx = q.findIndex(r => r.videoId === item.videoId)
+      const nextItem = idx !== -1 && idx < q.length - 1 ? q[idx + 1] : null
+      if (!nextItem?.videoId || preloadedStreamRef.current?.videoId === nextItem.videoId) return
+      resolveStreamUrl(nextItem.videoId, API)
+        .then(u => {
+          if (u) preloadedStreamRef.current = { videoId: nextItem.videoId, url: u, expiresAt: Date.now() + 20 * 60 * 1000 }
+        })
+        .catch(() => {})
+    }
 
     const startPlayback = async (src) => {
       audio.src = src
@@ -661,6 +712,7 @@ function AppInner() {
       try {
         await audio.play()
         setIsPlaying(true)
+        preloadNextInQueue()
       } catch (e) {
         if (e.name === 'AbortError') return
         setStreamError('Tap play to start')
@@ -671,14 +723,24 @@ function AppInner() {
       }
     }
 
-    if (cachedUrl) {
-      await startPlayback(cachedUrl)
+    if (cachedUrl || preloaded) {
+      await startPlayback(cachedUrl || preloaded)
     } else {
-      try {
-        const url = await resolveStreamUrl(item.videoId, API)
-        await startPlayback(url)
-      } catch (e) {
-        setStreamError(e.message || 'Failed to load audio')
+      let resolvedUrl = null
+      let lastErr = null
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          resolvedUrl = await resolveStreamUrl(item.videoId, API)
+          break
+        } catch (e) {
+          lastErr = e
+          if (attempt === 0) await new Promise(r => setTimeout(r, 600))
+        }
+      }
+      if (resolvedUrl) {
+        await startPlayback(resolvedUrl)
+      } else {
+        setStreamError(lastErr?.message || 'Failed to load audio')
         setIsPlaying(false)
         setDownloading(false)
         setBuffering(false)
@@ -798,6 +860,8 @@ function AppInner() {
     const prev = q[(idx - 1 + q.length) % q.length]
     if (prev) play(prev)
   }
+  playNextRef.current = playNext
+  playPrevRef.current = playPrev
 
   const closeCard = () => {
     setCardClosing(true)
