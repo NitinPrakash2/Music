@@ -148,6 +148,11 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
 
   useEffect(() => {
     if (refreshNonce > 0) {
+      try {
+        Object.keys(sessionStorage).forEach(k => {
+          if (k.startsWith('rx_rec_')) sessionStorage.removeItem(k);
+        });
+      } catch {}
       fetchPlaylists();
     }
   }, [refreshNonce]);
@@ -172,18 +177,20 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
     }
 
     const cacheKey = `rx_rec_${recentSig}_${searchSig}_${likedSig}`;
-    try {
-      const cached = sessionStorage.getItem(cacheKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed?.tracks?.length) {
-          setRecommended(parsed.tracks);
-          setRecReason(parsed.reason || '');
-          setRecAi(Boolean(parsed.aiPowered));
-          return;
+    if (refreshNonce === 0) {
+      try {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.tracks?.length) {
+            setRecommended(parsed.tracks);
+            setRecReason(parsed.reason || '');
+            setRecAi(Boolean(parsed.aiPowered));
+            return;
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     let cancelled = false;
     fetch(`${API}/api/recommendations`, {
@@ -209,7 +216,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
       .catch(() => {});
 
     return () => { cancelled = true; };
-  }, [recentSig, searchSig, likedSig]);
+  }, [recentSig, searchSig, likedSig, refreshNonce]);
 
   useEffect(() => {
     if (loading) return;

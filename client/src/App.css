@@ -1937,19 +1937,25 @@ html, body { overflow-x: hidden; max-width: 100vw; }
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: height 0.2s ease, opacity 0.2s ease;
+  transition: height 0.25s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
 }
-.ptr-pill {
-  display: inline-flex;
+.ptr-ios-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(242, 202, 80, 0.14);
-  border: 1px solid rgba(242, 202, 80, 0.3);
+  justify-content: center;
+  background: rgba(20, 20, 26, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(242, 202, 80, 0.28);
   color: #f2ca50;
-  font-size: 12px;
-  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.ptr-ios-circle.refreshing {
+  border-color: rgba(242, 202, 80, 0.55);
 }
 
 /* ── Spotify-Style Sleep Timer ── */

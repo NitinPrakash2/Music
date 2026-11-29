@@ -43,10 +43,13 @@ const parseLrc = (lrc = '') => {
   }
   rawLines.sort((a, b) => a.time - b.time);
 
-  // Deduplicate consecutive breaks and drop trailing breaks
+  // Deduplicate same-timestamp translations (e.g. Hinglish + English line at identical time) and consecutive breaks
   const lines = [];
   for (const line of rawLines) {
     if (line.isBreak && (lines.length === 0 || lines[lines.length - 1].isBreak)) continue;
+    if (!line.isBreak && lines.length > 0 && !lines[lines.length - 1].isBreak && Math.abs(line.time - lines[lines.length - 1].time) < 0.08) {
+      continue;
+    }
     lines.push(line);
   }
   while (lines.length > 0 && lines[lines.length - 1].isBreak) lines.pop();
@@ -136,27 +139,34 @@ const searchLrcLib = async (q) => {
 const searchKuGouLrc = async (query, targetDuration = 0) => {
   try {
     const sr = await axios.get('https://mobileservice.kugou.com/api/v3/search/song', {
-      params: { format: 'json', keyword: query, page: 1, pagesize: 3 },
+      params: { format: 'json', keyword: query, page: 1, pagesize: 5 },
       timeout: 5000,
     });
     const songs = sr.data?.data?.info || [];
-    const pick = targetDuration > 0
-      ? songs.find((s) => Math.abs((s.duration || 0) - targetDuration) <= 10) || songs[0]
-      : songs[0];
-    if (!pick?.hash) return '';
+    const sorted = targetDuration > 0
+      ? [...songs].sort((a, b) => Math.abs((a.duration || 0) - targetDuration) - Math.abs((b.duration || 0) - targetDuration))
+      : songs;
 
-    const cr = await axios.get('https://lyrics.kugou.com/search', {
-      params: { ver: 1, man: 'yes', client: 'pc', keyword: pick.songname || query, duration: (pick.duration || 0) * 1000, hash: pick.hash },
-      timeout: 5000,
-    });
-    const cand = cr.data?.candidates?.[0];
-    if (!cand?.id || !cand?.accesskey) return '';
+    for (const pick of sorted.slice(0, 3)) {
+      if (!pick?.hash) continue;
+      if (targetDuration > 0 && pick.duration > 0 && Math.abs(pick.duration - targetDuration) > 25) continue;
 
-    const dl = await axios.get('https://lyrics.kugou.com/download', {
-      params: { ver: 1, client: 'pc', id: cand.id, accesskey: cand.accesskey, fmt: 'lrc', charset: 'utf8' },
-      timeout: 5000,
-    });
-    return dl.data?.content ? Buffer.from(dl.data.content, 'base64').toString('utf8') : '';
+      const cr = await axios.get('https://lyrics.kugou.com/search', {
+        params: { ver: 1, man: 'yes', client: 'pc', keyword: pick.songname || query, duration: (pick.duration || 0) * 1000, hash: pick.hash },
+        timeout: 4000,
+      });
+      const cand = cr.data?.candidates?.[0];
+      if (!cand?.id || !cand?.accesskey) continue;
+
+      const dl = await axios.get('https://lyrics.kugou.com/download', {
+        params: { ver: 1, client: 'pc', id: cand.id, accesskey: cand.accesskey, fmt: 'lrc', charset: 'utf8' },
+        timeout: 4000,
+      });
+      if (dl.data?.content) {
+        return Buffer.from(dl.data.content, 'base64').toString('utf8');
+      }
+    }
+    return '';
   } catch {
     return '';
   }
@@ -173,13 +183,13 @@ const getLyrics = async (req, res) => {
   }
 
   res.set('Cache-Control', 'no-store');
-  const cacheKey = videoId ? `v20:${videoId}:${durNum > 0 ? Math.round(durNum / 5) * 5 : 0}` : null;
+  const cacheKey = videoId ? `v21:${videoId}:${durNum > 0 ? Math.round(durNum / 5) * 5 : 0}` : null;
 
   try {
     if (cacheKey) {
       const cached = durNum > 0
         ? await sql`SELECT data FROM lyrics_cache WHERE video_id = ${cacheKey} LIMIT 1`
-        : await sql`SELECT data FROM lyrics_cache WHERE video_id LIKE ${`v20:${videoId}:%`} ORDER BY created_at DESC LIMIT 1`;
+        : await sql`SELECT data FROM lyrics_cache WHERE video_id LIKE ${`v21:${videoId}:%`} ORDER BY created_at DESC LIMIT 1`;
       if (cached.length > 0) {
         return res.json(cached[0].data);
       }

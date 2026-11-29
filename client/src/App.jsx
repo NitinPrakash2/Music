@@ -84,6 +84,7 @@ function AppInner() {
   const [pullY, setPullY] = useState(0)
   const [pullRefreshing, setPullRefreshing] = useState(false)
   const [cardDragY, setCardDragY] = useState(0)
+  const [cardDismissing, setCardDismissing] = useState(false)
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false)
   const [sleepTargetAt, setSleepTargetAt] = useState(null)
   const [sleepRemainingSec, setSleepRemainingSec] = useState(0)
@@ -863,9 +864,21 @@ function AppInner() {
   playNextRef.current = playNext
   playPrevRef.current = playPrev
 
-  const closeCard = () => {
-    setCardClosing(true)
-    setTimeout(() => { setShowCard(false); setCardClosing(false); setShowVol(false) }, 380)
+  const closeCard = (fromDrag = false) => {
+    setSleepMenuOpen(false)
+    setShowVol(false)
+    if (fromDrag) {
+      setCardDismissing(true)
+      setCardDragY(typeof window !== 'undefined' ? window.innerHeight : 800)
+      setTimeout(() => {
+        setShowCard(false)
+        setCardDismissing(false)
+        setCardDragY(0)
+      }, 320)
+    } else {
+      setCardClosing(true)
+      setTimeout(() => { setShowCard(false); setCardClosing(false); setCardDragY(0) }, 340)
+    }
   }
 
   const cycleRepeat = () => setRepeat(r => r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')
@@ -1226,10 +1239,13 @@ function AppInner() {
           }}
         >
           {(pullY > 6 || pullRefreshing) && (
-            <div className="ptr-indicator" style={{ height: pullY, opacity: Math.min(1, pullY / 44) }}>
-              <div className="ptr-pill">
-                <RefreshCw size={15} className={pullRefreshing ? 'spin' : ''} style={{ transform: pullRefreshing ? undefined : `rotate(${pullY * 4}deg)` }} />
-                <span>{pullRefreshing ? 'Refreshing...' : pullY >= 54 ? 'Release to refresh' : 'Pull to refresh'}</span>
+            <div className="ptr-indicator" style={{ height: pullY, opacity: Math.min(1, pullY / 36) }}>
+              <div className={`ptr-ios-circle${pullRefreshing ? ' refreshing' : ''}`} style={{ transform: `scale(${Math.min(1, 0.65 + pullY / 110)})` }}>
+                <RefreshCw
+                  size={16}
+                  className={pullRefreshing ? 'spin' : ''}
+                  style={{ transform: pullRefreshing ? undefined : `rotate(${pullY * 4.5}deg)` }}
+                />
               </div>
             </div>
           )}
@@ -1360,13 +1376,23 @@ function AppInner() {
       </div>
 
 {showCard && activeItem && (
-        <div className={`np-overlay${cardClosing ? ' closing' : ''}`} onClick={() => { cardDragYRef.current = 0; setCardDragY(0); closeCard() }}>
+        <div
+          className={`np-overlay${cardClosing ? ' closing' : ''}`}
+          style={(cardDragY > 0 || cardDismissing) ? {
+            opacity: cardDismissing ? 0 : Math.max(0.15, 1 - cardDragY / 440),
+            transition: cardDismissing ? 'opacity 0.3s cubic-bezier(0.32, 0.72, 0, 1)' : 'none',
+          } : undefined}
+          onClick={() => closeCard(false)}
+        >
           <div
             className={`np-card${cardClosing ? ' closing' : ''}`}
-            style={cardDragY > 0 ? { transform: `translateY(${cardDragY}px)`, transition: 'none' } : undefined}
+            style={(cardDragY > 0 || cardDismissing) ? {
+              transform: `translate3d(0, ${cardDragY}px, 0) scale(${cardDismissing ? 0.96 : Math.max(0.95, 1 - cardDragY / 3200)})`,
+              transition: (cardDragStartRef.current !== null && !cardDismissing) ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
+            } : undefined}
             onClick={e => e.stopPropagation()}
             onTouchStart={(e) => {
-              if (e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll')) return
+              if (e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
               cardDragStartRef.current = e.touches[0].clientY
               cardDragYRef.current = 0
             }}
@@ -1383,13 +1409,14 @@ function AppInner() {
               cardDragStartRef.current = null
               const dragged = cardDragYRef.current
               cardDragYRef.current = 0
-              setCardDragY(0)
-              if (dragged > 70) closeCard()
+              if (dragged > 75) closeCard(true)
+              else setCardDragY(0)
             }}
             onTouchCancel={() => { cardDragStartRef.current = null; cardDragYRef.current = 0; setCardDragY(0) }}
             onMouseDown={(e) => {
-              if (e.button !== 0 || e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll')) return
+              if (e.button !== 0 || e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
               const startY = e.clientY
+              cardDragStartRef.current = startY
               cardDragYRef.current = 0
               const onMove = (ev) => {
                 const dy = ev.clientY - startY
@@ -1401,10 +1428,11 @@ function AppInner() {
               const onUp = () => {
                 window.removeEventListener('mousemove', onMove)
                 window.removeEventListener('mouseup', onUp)
+                cardDragStartRef.current = null
                 const dragged = cardDragYRef.current
                 cardDragYRef.current = 0
-                setCardDragY(0)
-                if (dragged > 70) closeCard()
+                if (dragged > 75) closeCard(true)
+                else setCardDragY(0)
               }
               window.addEventListener('mousemove', onMove)
               window.addEventListener('mouseup', onUp)
