@@ -43,6 +43,7 @@ async function createWindow() {
       minWidth: 900,
       minHeight: 620,
       title: 'Relaxify',
+      icon: path.join(__dirname, 'icon.png'),
       backgroundColor: '#08080a',
       autoHideMenuBar: true,
       webPreferences: {

@@ -22,6 +22,7 @@
     },
     "files": [
       "electron/main.js",
+      "electron/icon.png",
       "server/**/*",
       "!server/node_modules/**",
       "package.json"
@@ -47,7 +48,7 @@
       "target": [
         "portable"
       ],
-      "icon": "client/public/logo.png"
+      "icon": "electron/icon.png"
     }
   },
   "type": "commonjs",
