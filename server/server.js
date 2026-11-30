@@ -42,7 +42,8 @@ app.use(cors({
     }
     callback(new Error('Not allowed by CORS'))
   },
-  methods: ['GET', 'POST', 'DELETE', 'PUT'],
+  methods: ['GET', 'POST', 'DELETE', 'PUT', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Version'],
   credentials: true,
 }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
@@ -59,6 +60,24 @@ const authLimiter = rateLimit({
 
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
+
+// Block outdated Android APKs (including old v1 APKs without X-App-Version)
+app.use('/api', (req, res, next) => {
+  if (req.method === 'OPTIONS' || req.path === '/app-version') return next();
+  const origin = req.headers.origin || '';
+  const isCapacitorApp = origin === 'https://localhost' || origin === 'capacitor://localhost';
+  if (!isCapacitorApp) return next();
+  try {
+    const v = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
+    const clientVer = Number(req.headers['x-app-version'] || 0);
+    if (clientVer < Number(v.minApkVersionCode || 1)) {
+      return res.status(426).json({
+        error: `Update Required (v${v.latestApkVersion || 'latest'}). Please get the new Relaxify APK to continue.`,
+      });
+    }
+  } catch {}
+  next();
+});
 
 app.use('/api/search', searchRoute);
 app.use('/api/stream', streamRoute);
