@@ -73,6 +73,16 @@ app.use('/api/recommendations', recommendationsRoute);
 
 app.get('/health', (_, res) => res.json({ status: 'ok' }));
 
+app.get('/api/app-version', (_, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8');
+    res.json(JSON.parse(raw));
+  } catch {
+    res.json({ minApkVersionCode: 1, latestApkVersion: '1.0.0', message: 'Please update Relaxify to the latest version.' });
+  }
+});
+
 const startServer = ({ port = PORT, staticDir } = {}) => {
   if (staticDir && fs.existsSync(staticDir)) {
     app.use(express.static(staticDir));

@@ -6,7 +6,7 @@ import {
   Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music
 } from 'lucide-react'
 import TrackMenu from './TrackMenu'
-import { resolveStreamUrl, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction } from './nativeAudio'
+import { resolveStreamUrl, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
 import Home from './Home'
 import Search from './Search'
 import Playlist from './Playlist'
@@ -80,6 +80,8 @@ function AppInner() {
   })
   const [heroAmbientThumb, setHeroAmbientThumb] = useState('')
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
+  const [updateRequired, setUpdateRequired] = useState(null)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [pullY, setPullY] = useState(0)
   const [pullRefreshing, setPullRefreshing] = useState(false)
@@ -120,6 +122,37 @@ function AppInner() {
       document.removeEventListener('mousedown', onOutside)
       document.removeEventListener('touchstart', onOutside)
     }
+  }, [])
+
+  const CURRENT_APK_VERSION = Number(import.meta.env.VITE_APP_VERSION_CODE || 0)
+
+  const checkAppUpdate = async () => {
+    if (!isNativeAndroid() || !CURRENT_APK_VERSION) return
+    setCheckingUpdate(true)
+    try {
+      const res = await fetch(`${API}/api/app-version`, { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (Number(data.minApkVersionCode || 0) > CURRENT_APK_VERSION) {
+          audioRef.current?.pause()
+          setIsPlaying(false)
+          setUpdateRequired({
+            latestVersion: data.latestApkVersion || 'New',
+            message: data.message || 'Please update your Relaxify app to continue.',
+          })
+        } else {
+          setUpdateRequired(null)
+        }
+      }
+    } catch {}
+    finally { setCheckingUpdate(false) }
+  }
+
+  useEffect(() => {
+    checkAppUpdate()
+    const onFocus = () => checkAppUpdate()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [])
 
   useEffect(() => {
@@ -945,6 +978,49 @@ function AppInner() {
     content = <AccountPage user={user} navigate={navigate} onLogout={handleLogout} />
   } else {
     content = <Home onPlayTrack={play} activeItem={activeItem} isPlaying={isPlaying} downloading={downloading} liked={liked} onToggleLike={toggleLike} onAmbientChange={setHeroAmbientThumb} recentlyPlayed={recentlyPlayed} recentSearches={recentSearches} refreshNonce={refreshNonce} />
+  }
+
+  if (updateRequired) {
+    return (
+      <div style={{
+        minHeight: '100vh', background: '#08080a', color: '#fff',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+        padding: 28, textAlign: 'center', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif"
+      }}>
+        <div style={{
+          width: 74, height: 74, borderRadius: 22, marginBottom: 20,
+          background: 'rgba(242,202,80,0.12)', border: '1px solid rgba(242,202,80,0.32)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f2ca50'
+        }}>
+          <Download size={34} />
+        </div>
+        <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 10 }}>Update Required</h1>
+        <p style={{ fontSize: 14, color: '#a1a1aa', maxWidth: 340, lineHeight: 1.65, marginBottom: 24 }}>
+          {updateRequired.message}
+        </p>
+        <div style={{
+          fontSize: 12, color: '#f2ca50', background: 'rgba(242,202,80,0.1)',
+          border: '1px solid rgba(242,202,80,0.25)', borderRadius: 999,
+          padding: '6px 14px', marginBottom: 24, fontWeight: 700
+        }}>
+          Latest Version: v{updateRequired.latestVersion}
+        </div>
+        <button
+          type="button"
+          onClick={checkAppUpdate}
+          disabled={checkingUpdate}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8,
+            padding: '12px 26px', borderRadius: 100, border: 'none',
+            background: 'linear-gradient(135deg,#f2ca50,#d4a12a)', color: '#1a1000',
+            fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit'
+          }}
+        >
+          <RefreshCw size={15} className={checkingUpdate ? 'spin' : ''} />
+          {checkingUpdate ? 'Checking...' : 'Check Again'}
+        </button>
+      </div>
+    )
   }
 
   if (!isOnline) {
