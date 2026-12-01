@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Heart, ListPlus, ChevronRight, ArrowLeft, Loader2, ListMusic, Check, CheckCircle2, Download } from 'lucide-react'
+import { Heart, ListPlus, ChevronRight, ArrowLeft, Loader2, ListMusic, Check, CheckCircle2, Download, ListStart } from 'lucide-react'
 import { usePlaylists } from './PlaylistContext'
 import { triggerTrackDownload } from './nativeAudio'
 
@@ -65,6 +65,12 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
     onClose()
   }
 
+  const handlePlayNext = (e) => {
+    e.stopPropagation()
+    window.dispatchEvent(new CustomEvent('rx:play-next', { detail: item }))
+    onClose()
+  }
+
   const isLiked = liked?.[item.videoId]
 
   // ── MOBILE BOTTOM SHEET ──────────────────────────────────────
@@ -117,12 +123,12 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
             <div style={{ padding: '6px 0 4px' }}>
               {onToggleLike && (
                 <div className="rx-row" onClick={e => { onToggleLike(e, item.videoId, item); onClose() }}>
-                  <div style={{ width: 40, height: 40, borderRadius: 10, background: isLiked ? 'rgba(242,202,80,0.15)' : 'rgba(255,255,255,0.13)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Heart size={20} style={{ color: isLiked ? '#f2ca50' : '#999' }} fill={isLiked ? '#f2ca50' : 'none'} />
+                  <div style={{ width: 40, height: 40, borderRadius: 10, background: isLiked ? 'rgba(30, 215, 96,0.15)' : 'rgba(255,255,255,0.13)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Heart size={20} style={{ color: isLiked ? '#1ed760' : '#999' }} fill={isLiked ? '#1ed760' : 'none'} />
                   </div>
                   <div>
                     <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>{isLiked ? 'Remove from Liked' : 'Add to Liked Songs'}</div>
-                    {isLiked && <div style={{ fontSize: 11, color: '#f2ca50', marginTop: 1 }}>Saved in Liked Songs</div>}
+                    {isLiked && <div style={{ fontSize: 11, color: '#1ed760', marginTop: 1 }}>Saved in Liked Songs</div>}
                   </div>
                 </div>
               )}
@@ -136,9 +142,18 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
                 </div>
                 <ChevronRight size={18} style={{ color: 'rgba(255,255,255,0.2)' }} />
               </div>
+              <div className="rx-row" onClick={handlePlayNext}>
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(255,255,255,0.13)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <ListStart size={20} style={{ color: '#e4e4e7' }} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Play Next</div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 1 }}>Add right after current track</div>
+                </div>
+              </div>
               <div className="rx-row" onClick={handleDownload}>
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(242,202,80,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Download size={20} style={{ color: '#f2ca50' }} />
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(30, 215, 96,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Download size={20} style={{ color: '#1ed760' }} />
                 </div>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Download MP3</div>
@@ -154,7 +169,7 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
               </div>
               <div style={{ maxHeight: '45vh', overflowY: 'auto' }}>
                 {!loaded ? (
-                  <div style={{ padding: 24, textAlign: 'center' }}><Loader2 size={28} className="spin" style={{ color: '#f2ca50' }} /></div>
+                  <div style={{ padding: 24, textAlign: 'center' }}><Loader2 size={28} className="spin" style={{ color: '#1ed760' }} /></div>
                 ) : playlists.length === 0 ? (
                   <div style={{ padding: '28px 20px', textAlign: 'center' }}>
                     <ListMusic size={40} style={{ color: '#2a2a2a', display: 'block', margin: '0 auto 10px' }} />
@@ -166,7 +181,7 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
                   return (
                     <div key={p.id} className="rx-row" onClick={e => handleAdd(e, p.id)} style={{ cursor: done ? 'default' : 'pointer' }}>
                       <div style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, background: done ? 'rgba(74,222,128,0.12)' : 'linear-gradient(135deg,#1e1e2e,#16213e)', border: `1px solid ${done ? 'rgba(74,222,128,0.2)' : 'rgba(255,255,255,0.06)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
-                        {done ? <Check size={20} style={{ color: '#4ade80' }} /> : <ListMusic size={20} style={{ color: '#f2ca50' }} />}
+                        {done ? <Check size={20} style={{ color: '#4ade80' }} /> : <ListMusic size={20} style={{ color: '#1ed760' }} />}
                       </div>
                       <div style={{ flex: 1, overflow: 'hidden' }}>
                         <div style={{ fontSize: 15, fontWeight: 600, color: done ? '#4ade80' : '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
@@ -220,7 +235,7 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
           <div style={{ padding: '4px 0' }}>
             {onToggleLike && (
               <div className="rx-drow" onClick={e => { onToggleLike(e, item.videoId, item); onClose() }}>
-                <Heart size={16} style={{ color: isLiked ? '#f2ca50' : '#777', flexShrink: 0 }} fill={isLiked ? '#f2ca50' : 'none'} />
+                <Heart size={16} style={{ color: isLiked ? '#1ed760' : '#777', flexShrink: 0 }} fill={isLiked ? '#1ed760' : 'none'} />
                 <span style={{ fontSize: 13, color: '#e0e0e0', fontWeight: 500 }}>{isLiked ? 'Remove from Liked' : 'Add to Liked Songs'}</span>
               </div>
             )}
@@ -234,9 +249,9 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
                 onClick={() => setView('playlists')}
                 style={{ background: hoverPlaylists ? 'rgba(255,255,255,0.06)' : undefined }}
               >
-                <ListPlus size={16} style={{ color: hoverPlaylists ? '#f2ca50' : '#777', flexShrink: 0, transition: 'color 0.15s' }} />
+                <ListPlus size={16} style={{ color: hoverPlaylists ? '#1ed760' : '#777', flexShrink: 0, transition: 'color 0.15s' }} />
                 <span style={{ fontSize: 13, color: '#e0e0e0', fontWeight: 500, flex: 1 }}>Add to Playlist</span>
-                <ChevronRight size={14} style={{ color: hoverPlaylists ? '#f2ca50' : 'rgba(255,255,255,0.2)', transition: 'color 0.15s' }} />
+                <ChevronRight size={14} style={{ color: hoverPlaylists ? '#1ed760' : 'rgba(255,255,255,0.2)', transition: 'color 0.15s' }} />
               </div>
 
               {hoverPlaylists && (
@@ -266,15 +281,15 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
                   </div>
                   <div style={{ maxHeight: 220, overflowY: 'auto', padding: '4px 0' }}>
                     {!loaded ? (
-                      <div style={{ padding: 14, textAlign: 'center' }}><Loader2 size={18} className="spin" style={{ color: '#f2ca50' }} /></div>
+                      <div style={{ padding: 14, textAlign: 'center' }}><Loader2 size={18} className="spin" style={{ color: '#1ed760' }} /></div>
                     ) : playlists.length === 0 ? (
                       <div style={{ padding: '14px', fontSize: 12, color: '#71717a', textAlign: 'center' }}>No playlists yet</div>
                     ) : playlists.map(p => {
                       const done = Boolean(added[p.id] || p.video_ids?.includes(item.videoId))
                       return (
                         <div key={p.id} className="rx-dprow" onClick={e => handleAdd(e, p.id)} style={{ cursor: done ? 'default' : 'pointer' }}>
-                          <div style={{ width: 28, height: 28, borderRadius: 6, flexShrink: 0, background: done ? 'rgba(74,222,128,0.12)' : 'rgba(242,202,80,0.08)', border: `1px solid ${done ? 'rgba(74,222,128,0.24)' : 'rgba(242,202,80,0.14)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {done ? <Check size={14} style={{ color: '#4ade80' }} /> : <ListMusic size={14} style={{ color: '#f2ca50' }} />}
+                          <div style={{ width: 28, height: 28, borderRadius: 6, flexShrink: 0, background: done ? 'rgba(74,222,128,0.12)' : 'rgba(30, 215, 96,0.08)', border: `1px solid ${done ? 'rgba(74,222,128,0.24)' : 'rgba(30, 215, 96,0.14)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            {done ? <Check size={14} style={{ color: '#4ade80' }} /> : <ListMusic size={14} style={{ color: '#1ed760' }} />}
                           </div>
                           <span style={{ fontSize: 13, color: done ? '#4ade80' : '#e4e4e7', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 500 }}>{p.name}</span>
                           <span style={{ fontSize: 11, color: done ? '#4ade80' : '#52525b', flexShrink: 0 }}>{done ? 'Added' : p.song_count}</span>
@@ -285,8 +300,12 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
                 </div>
               )}
             </div>
+            <div className="rx-drow" onClick={handlePlayNext}>
+              <ListStart size={16} style={{ color: '#e4e4e7', flexShrink: 0 }} />
+              <span style={{ fontSize: 13, color: '#e0e0e0', fontWeight: 500 }}>Play Next</span>
+            </div>
             <div className="rx-drow" onClick={handleDownload}>
-              <Download size={16} style={{ color: '#f2ca50', flexShrink: 0 }} />
+              <Download size={16} style={{ color: '#1ed760', flexShrink: 0 }} />
               <span style={{ fontSize: 13, color: '#e0e0e0', fontWeight: 500 }}>Download MP3</span>
             </div>
           </div>
@@ -298,15 +317,15 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
             </div>
             <div style={{ maxHeight: 200, overflowY: 'auto', padding: '4px 0' }}>
               {!loaded ? (
-                <div style={{ padding: 14, textAlign: 'center' }}><Loader2 size={18} className="spin" style={{ color: '#f2ca50' }} /></div>
+                <div style={{ padding: 14, textAlign: 'center' }}><Loader2 size={18} className="spin" style={{ color: '#1ed760' }} /></div>
               ) : playlists.length === 0 ? (
                 <div style={{ padding: '14px', fontSize: 12, color: '#555', textAlign: 'center' }}>No playlists yet</div>
               ) : playlists.map(p => {
                 const done = Boolean(added[p.id] || p.video_ids?.includes(item.videoId))
                 return (
                   <div key={p.id} className="rx-dprow" onClick={e => handleAdd(e, p.id)} style={{ cursor: done ? 'default' : 'pointer' }}>
-                    <div style={{ width: 28, height: 28, borderRadius: 6, flexShrink: 0, background: done ? 'rgba(74,222,128,0.1)' : 'rgba(242,202,80,0.08)', border: `1px solid ${done ? 'rgba(74,222,128,0.2)' : 'rgba(242,202,80,0.12)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {done ? <Check size={14} style={{ color: '#4ade80' }} /> : <ListMusic size={14} style={{ color: '#f2ca50' }} />}
+                    <div style={{ width: 28, height: 28, borderRadius: 6, flexShrink: 0, background: done ? 'rgba(74,222,128,0.1)' : 'rgba(30, 215, 96,0.08)', border: `1px solid ${done ? 'rgba(74,222,128,0.2)' : 'rgba(30, 215, 96,0.12)'}`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      {done ? <Check size={14} style={{ color: '#4ade80' }} /> : <ListMusic size={14} style={{ color: '#1ed760' }} />}
                     </div>
                     <span style={{ fontSize: 13, color: done ? '#4ade80' : '#ddd', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: 500 }}>{p.name}</span>
                     <span style={{ fontSize: 11, color: done ? '#4ade80' : '#333', flexShrink: 0 }}>{done ? '✓' : p.song_count}</span>

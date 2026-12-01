@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Loader2, Play, Pause, Heart, MoreVertical, Music } from 'lucide-react';
 import TrackMenu from './TrackMenu';
+import { fmtDuration } from './format';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -8,6 +9,7 @@ function SearchCard({ item, activeItem, isPlaying, downloading, liked, onPlayTra
   const btnRef = useRef(null)
   const isActive = activeItem?.videoId === item.videoId
   const isOpen = menuOpen === item.videoId
+  const dur = fmtDuration(item.duration)
 
   return (
     <div style={{ position: 'relative' }}
@@ -18,23 +20,30 @@ function SearchCard({ item, activeItem, isPlaying, downloading, liked, onPlayTra
         <div className="track-overlay">
           <div className="play-icon">
             {isActive && downloading
-              ? <Loader2 size={20} className="spin" style={{ color: '#1a1000' }} />
+              ? <Loader2 size={20} className="spin" style={{ color: '#05190d' }} />
               : isActive && isPlaying
-                ? <Pause size={20} fill="#1a1000" stroke="#1a1000" />
-                : <Play size={20} fill="#1a1000" stroke="#1a1000" style={{ marginLeft: 2 }} />}
+                ? <Pause size={20} fill="#05190d" stroke="#05190d" />
+                : <Play size={20} fill="#05190d" stroke="#05190d" style={{ marginLeft: 2 }} />}
           </div>
           <button
             type="button"
             className="like-btn"
-            style={{ background: 'none', border: 'none', padding: 0, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#f2ca50' : '#fff' }}
+            style={{ background: 'none', border: 'none', padding: 0, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#1ed760' : '#fff' }}
             onClick={e => onToggleLike(e, item.videoId, item)}>
-            <Heart size={18} fill={liked[item.videoId] ? '#f2ca50' : 'none'} />
+            <Heart size={18} fill={liked[item.videoId] ? '#1ed760' : 'none'} />
           </button>
         </div>
       </div>
       <div className="track-info">
         <p className="track-title">{item.title}</p>
-        <p className="track-channel">{item.channel}</p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+          <p className="track-channel" style={{ marginTop: 0, flex: 1, minWidth: 0 }}>{item.channel}</p>
+          {dur && (
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#8b9199', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+              {dur}
+            </span>
+          )}
+        </div>
       </div>
 
       <button ref={btnRef}
@@ -120,7 +129,7 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
             onClick={() => search(searchQuery, true)}
             style={{
               padding: '8px 20px', borderRadius: 999, border: 'none',
-              background: 'linear-gradient(135deg,#f2ca50,#d4a12a)', color: '#1a1000',
+              background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
               fontWeight: 700, fontSize: 13, cursor: 'pointer'
             }}
           >
@@ -154,7 +163,7 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
       )}
       {results.length === 0 && !loading && !error && (
         <div className="empty">
-          <Music size={40} style={{ color: '#f2ca50', marginBottom: 12 }} />
+          <Music size={40} style={{ color: '#1ed760', marginBottom: 12 }} />
           <h2>Play what you love</h2>
           <p>Search for songs, artists, and more using the search bar above.</p>
         </div>

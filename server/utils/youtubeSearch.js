@@ -140,4 +140,66 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
     .map(({ _rank, ...rest }) => rest);
 };
 
-module.exports = { youtubeSearch };
+const durationCache = new Map();
+const DURATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+const fetchVideoDurations = async (ids = []) => {
+  const unique = [...new Set((ids || []).filter(Boolean))].slice(0, 50);
+  const result = {};
+  const missing = [];
+
+  for (const id of unique) {
+    const cached = durationCache.get(id);
+    if (cached && cached.expiresAt > Date.now()) {
+      result[id] = cached.duration;
+    } else {
+      missing.push(id);
+    }
+  }
+
+  if (missing.length === 0) return result;
+
+  const keys = getApiKeys();
+  for (const key of keys) {
+    if ((keyCooldowns.get(key) || 0) > Date.now()) continue;
+    try {
+      const vRes = await axios.get('https://www.googleapis.com/youtube/v3/videos', {
+        params: { part: 'contentDetails', id: missing.join(','), key },
+        timeout: 4000,
+      });
+      for (const v of vRes.data.items || []) {
+        const sec = parseIsoDuration(v.contentDetails?.duration || '');
+        if (sec > 0) {
+          result[v.id] = sec;
+          durationCache.set(v.id, { duration: sec, expiresAt: Date.now() + DURATION_CACHE_TTL_MS });
+        }
+      }
+      break;
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 403 || status === 429) {
+        keyCooldowns.set(key, Date.now() + KEY_COOLDOWN_MS);
+      }
+    }
+  }
+
+  const stillMissing = missing.filter((id) => !(result[id] > 0));
+  if (stillMissing.length > 0) {
+    await Promise.all(
+      stillMissing.slice(0, 12).map(async (videoId) => {
+        try {
+          const info = await withTimeout(yts({ videoId }), 4000);
+          const sec = Number(info?.seconds || 0);
+          if (sec > 0) {
+            result[videoId] = sec;
+            durationCache.set(videoId, { duration: sec, expiresAt: Date.now() + DURATION_CACHE_TTL_MS });
+          }
+        } catch {}
+      })
+    );
+  }
+
+  return result;
+};
+
+module.exports = { youtubeSearch, fetchVideoDurations };

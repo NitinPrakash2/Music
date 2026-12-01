@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
-import { Loader2, ArrowLeft, Heart, AudioLines } from 'lucide-react'
+import { Loader2, Heart, AudioLines, Play, Shuffle } from 'lucide-react'
 import { apiFetch } from './api'
+import { getCachedDuration, useMissingDurations } from './format'
 
-export default function LikedPage({ onPlayTrack, activeItem, isPlaying, downloading, liked, onToggleLike, navigate }) {
+const decodeHtml = (s = '') => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+
+export default function LikedPage({ onPlayTrack, activeItem, isPlaying, liked, onToggleLike, navigate }) {
   const [songs, setSongs] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -10,76 +13,103 @@ export default function LikedPage({ onPlayTrack, activeItem, isPlaying, download
     apiFetch('/api/liked/songs').then(r => r.json()).then(d => { setSongs(d.songs || []); setLoading(false) }).catch(() => setLoading(false))
   }, [])
 
-  // update local list when a song is unliked without re-fetching
   useEffect(() => {
     setSongs(prev => prev.filter(s => liked[s.video_id]))
   }, [liked])
 
-  const P = {
-    page: { width: '100%' },
-    header: { display: 'flex', alignItems: 'center', gap: 16, marginBottom: 32, paddingBottom: 24, borderBottom: '1px solid #1a1a1a' },
-    backBtn: { width: 40, height: 40, borderRadius: '50%', background: '#1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', cursor: 'pointer', border: 'none', transition: 'all 0.15s', flexShrink: 0 },
-    icon: { width: 56, height: 56, borderRadius: 14, background: 'linear-gradient(135deg,#f2ca50,#e8920a)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-    title: { fontSize: 28, fontWeight: 800, color: '#fff' },
-    sub: { fontSize: 13, color: '#555', marginTop: 4 },
-    grid: { display: 'flex', flexDirection: 'column', gap: 4 },
-    row: (active) => ({ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', borderRadius: 10, cursor: 'pointer', background: active ? '#1a1a1a' : 'transparent', border: active ? '1px solid #f2ca50' : '1px solid transparent', transition: 'all 0.15s' }),
-    thumb: { width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 },
-    rowTitle: { fontSize: 14, fontWeight: 600, color: '#e5e5e5', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-    rowCh: { fontSize: 12, color: '#555', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-    empty: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '50vh', gap: 12, color: '#444' },
+  useMissingDurations(songs)
+
+  const toTrack = s => ({ videoId: s.video_id, title: decodeHtml(s.title), thumbnail: s.thumbnail, channel: decodeHtml(s.channel) })
+
+  const handlePlayAll = () => {
+    if (!songs.length) return
+    onPlayTrack(toTrack(songs[0]))
   }
 
-  if (loading) return <div style={P.empty}><Loader2 size={38} className="spin" style={{ color: '#f2ca50' }} /></div>
+  const handleShuffle = () => {
+    if (!songs.length) return
+    const pick = songs[Math.floor(Math.random() * songs.length)]
+    onPlayTrack(toTrack(pick))
+  }
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh' }}>
+        <Loader2 size={38} className="spin" style={{ color: '#1ed760' }} />
+      </div>
+    )
+  }
 
   return (
-    <div style={P.page}>
-      <div style={P.header}>
-        <button style={P.backBtn} onClick={() => navigate('/')}
-          onMouseEnter={e => { e.currentTarget.style.background = '#252525'; e.currentTarget.style.color = '#fff' }}
-          onMouseLeave={e => { e.currentTarget.style.background = '#1a1a1a'; e.currentTarget.style.color = '#888' }}>
-          <ArrowLeft size={20} />
-        </button>
-        <div style={P.icon}>
-          <Heart size={26} color="#0a0a0a" fill="#0a0a0a" />
+    <div className="collection-page">
+      <div className="collection-hero">
+        <div className="collection-hero-left">
+          <Heart size={22} color="#1ed760" fill="#1ed760" style={{ flexShrink: 0 }} />
+          <div className="collection-meta">
+            <h1 className="collection-title">Liked Songs</h1>
+            <p className="collection-sub">{songs.length} song{songs.length !== 1 ? 's' : ''}</p>
+          </div>
         </div>
-        <div>
-          <h1 style={P.title}>Liked Songs</h1>
-          <p style={P.sub}>{songs.length} songs</p>
-        </div>
+
+        {songs.length > 0 && (
+          <div className="collection-actions">
+            <button className="collection-play-btn" onClick={handlePlayAll}>
+              <Play size={13} fill="currentColor" /> Play All
+            </button>
+            <button className="collection-pill-btn" onClick={handleShuffle}>
+              <Shuffle size={13} /> Shuffle
+            </button>
+          </div>
+        )}
       </div>
 
       {songs.length === 0 ? (
-        <div style={P.empty}>
-          <Heart size={52} style={{ color: '#1e1e1e' }} />
-          <p style={{ fontSize: 16, fontWeight: 600 }}>No liked songs yet</p>
-          <p style={{ fontSize: 13, color: '#333' }}>Like songs to see them here</p>
+        <div className="collection-panel" style={{ padding: '64px 20px', textAlign: 'center', color: '#71717a' }}>
+          <Heart size={44} style={{ color: '#27272a', margin: '0 auto 12px' }} />
+          <p style={{ fontSize: 15, fontWeight: 600, color: '#d4d4d8' }}>No liked songs yet</p>
+          <p style={{ fontSize: 13, marginTop: 4 }}>Like songs to build your collection</p>
         </div>
       ) : (
-        <div style={P.grid}>
-          {songs.map((song, idx) => (
-            <div key={song.video_id} style={P.row(activeItem?.videoId === song.video_id)}
-              onClick={() => onPlayTrack({ videoId: song.video_id, title: song.title, thumbnail: song.thumbnail, channel: song.channel })}
-              onMouseEnter={e => { if (activeItem?.videoId !== song.video_id) e.currentTarget.style.background = '#111' }}
-              onMouseLeave={e => { if (activeItem?.videoId !== song.video_id) e.currentTarget.style.background = 'transparent' }}>
-              <span style={{ width: 24, textAlign: 'center', fontSize: 13, color: activeItem?.videoId === song.video_id ? '#f2ca50' : '#555', flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
-                {activeItem?.videoId === song.video_id && isPlaying
-                  ? <AudioLines size={16} style={{ color: '#f2ca50' }} />
-                  : idx + 1}
-              </span>
-              <img src={song.thumbnail} alt="" style={P.thumb} />
-              <div style={{ flex: 1, overflow: 'hidden' }}>
-                <div style={P.rowTitle}>{song.title}</div>
-                <div style={P.rowCh}>{song.channel}</div>
+        <div className="collection-panel">
+          <div className="collection-table-head">
+            <span style={{ width: 24, textAlign: 'center' }}>#</span>
+            <span style={{ flex: 1 }}>Title</span>
+            <span style={{ width: 36, textAlign: 'right' }}></span>
+          </div>
+          {songs.map((song, idx) => {
+            const active = activeItem?.videoId === song.video_id
+            const title = decodeHtml(song.title)
+            const channel = decodeHtml(song.channel)
+            return (
+              <div
+                key={song.video_id}
+                className={`collection-row${active ? ' active' : ''}`}
+                onClick={() => onPlayTrack(toTrack(song))}
+              >
+                <span className="collection-row-num">
+                  {active && isPlaying ? <AudioLines size={15} /> : idx + 1}
+                </span>
+                <img src={song.thumbnail} alt="" className="collection-row-thumb" />
+                <div className="collection-row-meta">
+                  <div className="collection-row-title">{title}</div>
+                  <div className="collection-row-ch">{channel}</div>
+                </div>
+                {getCachedDuration(song.video_id, song.duration) && (
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#71717a', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {getCachedDuration(song.video_id, song.duration)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', padding: 6, cursor: 'pointer', color: '#1ed760', display: 'flex', alignItems: 'center', flexShrink: 0 }}
+                  onClick={e => onToggleLike(e, song.video_id, toTrack(song))}
+                  aria-label="Unlike"
+                >
+                  <Heart size={17} fill="#1ed760" />
+                </button>
               </div>
-              <button
-                type="button"
-                style={{ background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: '#f2ca50', display: 'flex', alignItems: 'center', flexShrink: 0 }}
-                onClick={e => onToggleLike(e, song.video_id, { videoId: song.video_id, title: song.title, thumbnail: song.thumbnail, channel: song.channel })}>
-                <Heart size={18} fill="#f2ca50" />
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

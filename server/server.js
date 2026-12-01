@@ -19,6 +19,7 @@ const authRoute = require('./routes/auth');
 const likedRoute = require('./routes/liked');
 const userPlaylistsRoute = require('./routes/userPlaylists');
 const recommendationsRoute = require('./routes/recommendations');
+const { fetchVideoDurations } = require('./utils/youtubeSearch');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -72,7 +73,7 @@ app.use('/api', (req, res, next) => {
     const clientVer = Number(req.headers['x-app-version'] || 0);
     if (clientVer < Number(v.minApkVersionCode || 1)) {
       return res.status(426).json({
-        error: `Update Required (v${v.latestApkVersion || 'latest'}). Please get the new Relaxify APK to continue.`,
+        error: v.message || 'New update available. Kindly install the updated APK.',
       });
     }
   } catch {}
@@ -89,6 +90,18 @@ app.use('/api/auth', authRoute);
 app.use('/api/liked', likedRoute);
 app.use('/api/user-playlists', userPlaylistsRoute);
 app.use('/api/recommendations', recommendationsRoute);
+
+app.get('/api/durations', async (req, res) => {
+  try {
+    const raw = String(req.query.ids || '');
+    const ids = raw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 50);
+    if (ids.length === 0) return res.json({ durations: {} });
+    const durations = await fetchVideoDurations(ids);
+    return res.json({ durations });
+  } catch (err) {
+    return res.status(500).json({ error: err.message, durations: {} });
+  }
+});
 
 app.get('/health', (_, res) => res.json({ status: 'ok' }));
 

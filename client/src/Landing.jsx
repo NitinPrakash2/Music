@@ -137,7 +137,7 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .logo span {
-            color: #f2ca50;
+            color: #1ed760;
           }
 
           .nav-links {
@@ -159,8 +159,8 @@ export default function Landing({ onEnter, onSignIn }) {
 
           .header-btn {
             background: transparent;
-            color: #f2ca50;
-            border: 1px solid #f2ca50;
+            color: #1ed760;
+            border: 1px solid #1ed760;
             border-radius: 100px;
             padding: 8px 20px;
             font-size: 0.9rem;
@@ -171,7 +171,7 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .header-btn:hover {
-            background: rgba(242, 202, 80, 0.1);
+            background: rgba(30, 215, 96, 0.1);
             transform: translateY(-1px);
           }
 
@@ -185,13 +185,13 @@ export default function Landing({ onEnter, onSignIn }) {
             justify-content: center;
             text-align: center;
             position: relative;
-            background-image: radial-gradient(ellipse at 50% 10%, rgba(242, 202, 80, 0.15) 0%, transparent 70%);
+            background-image: radial-gradient(ellipse at 50% 10%, rgba(30, 215, 96, 0.15) 0%, transparent 70%);
           }
 
           .badge {
-            background: rgba(242, 202, 80, 0.1);
-            border: 1px solid rgba(242, 202, 80, 0.2);
-            color: #f2ca50;
+            background: rgba(30, 215, 96, 0.1);
+            border: 1px solid rgba(30, 215, 96, 0.2);
+            color: #1ed760;
             padding: 6px 16px;
             border-radius: 100px;
             font-size: 0.875rem;
@@ -213,7 +213,7 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .hero-title span {
-            background: linear-gradient(135deg, #f2ca50 0%, #ff9500 100%);
+            background: linear-gradient(135deg, #1ed760 0%, #ff9500 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
           }
@@ -234,7 +234,7 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .cta-btn {
-            background: #f2ca50;
+            background: #1ed760;
             color: #0a0a0a;
             border: none;
             border-radius: 100px;
@@ -246,13 +246,13 @@ export default function Landing({ onEnter, onSignIn }) {
             align-items: center;
             gap: 12px;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 4px 20px rgba(242, 202, 80, 0.2);
+            box-shadow: 0 4px 20px rgba(30, 215, 96, 0.2);
             font-family: inherit;
           }
 
           .cta-btn:hover {
             transform: translateY(-3px) scale(1.02);
-            box-shadow: 0 12px 28px -6px rgba(242, 202, 80, 0.5);
+            box-shadow: 0 12px 28px -6px rgba(30, 215, 96, 0.5);
             background: #f5d470;
           }
 
@@ -302,7 +302,7 @@ export default function Landing({ onEnter, onSignIn }) {
           .stat-number {
             font-size: 2.5rem;
             font-weight: 800;
-            color: #f2ca50;
+            color: #1ed760;
             margin-bottom: 0.5rem;
           }
 
@@ -331,12 +331,12 @@ export default function Landing({ onEnter, onSignIn }) {
 
           .feature-card:hover {
             background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(242, 202, 80, 0.3);
+            border-color: rgba(30, 215, 96, 0.3);
             transform: translateY(-8px);
           }
 
           .feature-icon-wrapper {
-            background: rgba(242, 202, 80, 0.1);
+            background: rgba(30, 215, 96, 0.1);
             width: 64px;
             height: 64px;
             border-radius: 18px;
@@ -344,7 +344,7 @@ export default function Landing({ onEnter, onSignIn }) {
             align-items: center;
             justify-content: center;
             margin-bottom: 1.5rem;
-            color: #f2ca50;
+            color: #1ed760;
           }
 
           .feature-title {
@@ -390,8 +390,8 @@ export default function Landing({ onEnter, onSignIn }) {
           .bottom-cta {
             margin: 4rem 5%;
             padding: 5rem 2rem;
-            background: linear-gradient(135deg, rgba(242, 202, 80, 0.1) 0%, rgba(255, 149, 0, 0.05) 100%);
-            border: 1px solid rgba(242, 202, 80, 0.2);
+            background: linear-gradient(135deg, rgba(30, 215, 96, 0.1) 0%, rgba(255, 149, 0, 0.05) 100%);
+            border: 1px solid rgba(30, 215, 96, 0.2);
             border-radius: 40px;
             text-align: center;
             display: flex;
@@ -442,7 +442,7 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .footer-col a:hover {
-            color: #f2ca50;
+            color: #1ed760;
           }
 
           .footer-bottom {
@@ -468,7 +468,7 @@ export default function Landing({ onEnter, onSignIn }) {
           /* Animations */
           @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
           @keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-          @keyframes pulse-glow { 0%,100% { box-shadow: 0 4px 20px rgba(242,202,80,0.25); } 50% { box-shadow: 0 4px 48px rgba(242,202,80,0.6); } }
+          @keyframes pulse-glow { 0%,100% { box-shadow: 0 4px 20px rgba(30, 215, 96,0.25); } 50% { box-shadow: 0 4px 48px rgba(30, 215, 96,0.6); } }
           @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
 
           /* CTA ripple */
@@ -479,18 +479,18 @@ export default function Landing({ onEnter, onSignIn }) {
 
           /* Secondary btn glow border */
           .secondary-btn { position: relative; overflow: hidden; }
-          .secondary-btn::before { content: ''; position: absolute; inset: -1px; border-radius: 100px; background: linear-gradient(135deg, rgba(242,202,80,0.4), transparent 60%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+          .secondary-btn::before { content: ''; position: absolute; inset: -1px; border-radius: 100px; background: linear-gradient(135deg, rgba(30, 215, 96,0.4), transparent 60%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
           .secondary-btn:hover::before { opacity: 1; }
 
           /* Header btn fill sweep */
           .header-btn { position: relative; overflow: hidden; z-index: 0; }
-          .header-btn::before { content: ''; position: absolute; inset: 0; background: #f2ca50; transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease; border-radius: 100px; z-index: -1; }
+          .header-btn::before { content: ''; position: absolute; inset: 0; background: #1ed760; transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease; border-radius: 100px; z-index: -1; }
           .header-btn:hover::before { transform: scaleX(1); }
           .header-btn:hover { color: #0a0a0a; }
 
           /* Nav underline slide */
           .nav-links a { position: relative; }
-          .nav-links a::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px; background: #f2ca50; border-radius: 2px; transition: width 0.3s ease; }
+          .nav-links a::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px; background: #1ed760; border-radius: 2px; transition: width 0.3s ease; }
           .nav-links a:hover::after { width: 100%; }
 
           /* Logo bounce */
@@ -499,32 +499,32 @@ export default function Landing({ onEnter, onSignIn }) {
 
           /* Feature card spotlight + icon spring */
           .feature-card { position: relative; overflow: hidden; transform-style: preserve-3d; will-change: transform; }
-          .feature-card::before { content: ''; position: absolute; inset: 0; border-radius: 24px; background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(242,202,80,0.08) 0%, transparent 55%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+          .feature-card::before { content: ''; position: absolute; inset: 0; border-radius: 24px; background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(30, 215, 96,0.08) 0%, transparent 55%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
           .feature-card:hover::before { opacity: 1; }
           .feature-icon-wrapper { transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease; }
-          .feature-card:hover .feature-icon-wrapper { transform: scale(1.18) rotate(8deg); box-shadow: 0 8px 28px rgba(242,202,80,0.3); }
+          .feature-card:hover .feature-icon-wrapper { transform: scale(1.18) rotate(8deg); box-shadow: 0 8px 28px rgba(30, 215, 96,0.3); }
 
           /* Badge shimmer on hover */
           .badge { transition: background 0.3s; }
-          .badge:hover { background: linear-gradient(90deg, rgba(242,202,80,0.18), rgba(255,149,0,0.18), rgba(242,202,80,0.18)); background-size: 200% auto; animation: shimmer 1.5s linear infinite; border-color: rgba(242,202,80,0.4); }
+          .badge:hover { background: linear-gradient(90deg, rgba(30, 215, 96,0.18), rgba(255,149,0,0.18), rgba(30, 215, 96,0.18)); background-size: 200% auto; animation: shimmer 1.5s linear infinite; border-color: rgba(30, 215, 96,0.4); }
 
           /* Stat item lift */
           .stat-item { transition: transform 0.3s ease; cursor: default; }
           .stat-item:hover { transform: translateY(-6px); }
-          .stat-item:hover .stat-number { text-shadow: 0 0 24px rgba(242,202,80,0.6); }
+          .stat-item:hover .stat-number { text-shadow: 0 0 24px rgba(30, 215, 96,0.6); }
           .stat-number { transition: text-shadow 0.3s; }
 
           /* FAQ item hover */
           .faq-item { transition: all 0.3s ease; cursor: default; }
-          .faq-item:hover { border-color: rgba(242,202,80,0.25); background: rgba(242,202,80,0.03); transform: translateX(6px); }
+          .faq-item:hover { border-color: rgba(30, 215, 96,0.25); background: rgba(30, 215, 96,0.03); transform: translateX(6px); }
 
           /* Bottom CTA glow */
           .bottom-cta { transition: box-shadow 0.4s ease; }
-          .bottom-cta:hover { box-shadow: 0 0 80px rgba(242,202,80,0.08); }
+          .bottom-cta:hover { box-shadow: 0 0 80px rgba(30, 215, 96,0.08); }
 
           /* Footer links */
           .footer-col a { position: relative; display: inline-block; }
-          .footer-col a::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1px; background: #f2ca50; transition: width 0.25s ease; }
+          .footer-col a::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1px; background: #1ed760; transition: width 0.25s ease; }
           .footer-col a:hover::after { width: 100%; }
         `}
       </style>

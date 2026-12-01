@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
-import { Loader2, ArrowLeft, ListMusic, PlayCircle, Shuffle, Repeat, AudioLines, Pause, MinusCircle } from 'lucide-react'
+import { Loader2, ListMusic, Play, Shuffle, Repeat, AudioLines, Pause, MinusCircle } from 'lucide-react'
 import { apiFetch } from './api'
 import { usePlaylists } from './PlaylistContext'
+import { getCachedDuration, useMissingDurations } from './format'
+
+const decodeHtml = (s = '') => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
 
 export default function UserPlaylistPage({ playlistId, onPlayTrack, onSetQueue, onSetRepeat, activeItem, isPlaying, navigate }) {
   const { playlists, removeSong } = usePlaylists()
@@ -18,13 +21,12 @@ export default function UserPlaylistPage({ playlistId, onPlayTrack, onSetQueue, 
       .catch(() => setLoading(false))
   }, [playlistId])
 
-  // sync queue to App whenever songs list changes
+  const toTrack = s => ({ videoId: s.video_id, title: decodeHtml(s.title), thumbnail: s.thumbnail, channel: decodeHtml(s.channel) })
+
   useEffect(() => {
     if (!songs.length) return
     onSetQueue(songs.map(toTrack))
   }, [songs])
-
-  const toTrack = s => ({ videoId: s.video_id, title: s.title, thumbnail: s.thumbnail, channel: s.channel })
 
   const handlePlay = (song) => {
     onSetQueue(songs.map(toTrack))
@@ -59,115 +61,113 @@ export default function UserPlaylistPage({ playlistId, onPlayTrack, onSetQueue, 
 
   const activeIdx = songs.findIndex(s => s.video_id === activeItem?.videoId)
   const isThisPlaylistActive = activeIdx !== -1
+  useMissingDurations(songs)
 
-  const P = {
-    page: { width: '100%' },
-    header: { display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24, paddingBottom: 24, borderBottom: '1px solid #1a1a1a' },
-    backBtn: { width: 40, height: 40, borderRadius: '50%', background: '#1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', cursor: 'pointer', border: 'none', transition: 'all 0.15s', flexShrink: 0 },
-    icon: { width: 56, height: 56, borderRadius: 14, background: 'linear-gradient(135deg,#1a1a2e,#16213e)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid rgba(242,202,80,0.2)' },
-    title: { fontSize: 28, fontWeight: 800, color: '#fff' },
-    sub: { fontSize: 13, color: '#555', marginTop: 4 },
-    controls: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 24 },
-    playAllBtn: { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px', borderRadius: 100, background: '#f2ca50', border: 'none', color: '#0a0a0a', fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'inherit' },
-    iconBtn: (on) => ({ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 100, background: on ? 'rgba(242,202,80,0.12)' : 'rgba(255,255,255,0.04)', border: `1px solid ${on ? 'rgba(242,202,80,0.3)' : 'rgba(255,255,255,0.08)'}`, color: on ? '#f2ca50' : '#888', fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: 'all 0.2s', fontFamily: 'inherit' }),
-    grid: { display: 'flex', flexDirection: 'column', gap: 2 },
-    row: (active) => ({ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', borderRadius: 10, cursor: 'pointer', background: active ? '#1a1a1a' : 'transparent', border: active ? '1px solid rgba(242,202,80,0.3)' : '1px solid transparent', transition: 'all 0.15s' }),
-    thumb: { width: 48, height: 48, borderRadius: 8, objectFit: 'cover', flexShrink: 0 },
-    rowTitle: { fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-    rowCh: { fontSize: 12, color: '#555', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
-    empty: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '50vh', gap: 12, color: '#444' },
-    delBtn: { background: 'none', border: 'none', cursor: 'pointer', color: '#3a3a3a', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6, transition: 'color 0.15s', flexShrink: 0 },
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh' }}>
+        <Loader2 size={38} className="spin" style={{ color: '#1ed760' }} />
+      </div>
+    )
+  }
+  if (!playlist) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh', color: '#71717a' }}>
+        <p>Playlist not found</p>
+      </div>
+    )
   }
 
-  if (loading) return <div style={P.empty}><Loader2 size={38} className="spin" style={{ color: '#f2ca50' }} /></div>
-  if (!playlist) return <div style={P.empty}><p>Playlist not found</p></div>
-
   return (
-    <div style={P.page}>
-      <div style={P.header}>
-        <button style={P.backBtn} onClick={() => navigate('/')}
-          onMouseEnter={e => { e.currentTarget.style.background = '#252525'; e.currentTarget.style.color = '#fff' }}
-          onMouseLeave={e => { e.currentTarget.style.background = '#1a1a1a'; e.currentTarget.style.color = '#888' }}>
-          <ArrowLeft size={20} />
-        </button>
-        <div style={P.icon}>
-          <ListMusic size={26} style={{ color: '#f2ca50' }} />
+    <div className="collection-page">
+      <div className="collection-hero">
+        <div className="collection-hero-left">
+          <div className="collection-cover">
+            {songs.length >= 4 ? (
+              <div className="collection-collage">
+                {songs.slice(0, 4).map(s => <img key={s.video_id} src={s.thumbnail} alt="" />)}
+              </div>
+            ) : songs[0]?.thumbnail ? (
+              <img src={songs[0].thumbnail} alt="" />
+            ) : (
+              <ListMusic size={20} color="#1ed760" />
+            )}
+          </div>
+
+          <div className="collection-meta">
+            <h1 className="collection-title">{playlist.name}</h1>
+            <p className="collection-sub">
+              {songs.length} song{songs.length !== 1 ? 's' : ''}
+              {isThisPlaylistActive ? ` · Playing ${activeIdx + 1} of ${songs.length}` : ''}
+              {loop ? ' · Looping' : ''}
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 style={P.title}>{playlist.name}</h1>
-          <p style={P.sub}>
-            {songs.length} song{songs.length !== 1 ? 's' : ''}
-            {isThisPlaylistActive ? ` · Playing ${activeIdx + 1} of ${songs.length}` : ''}
-            {loop ? ' · Looping' : ''}
-          </p>
-        </div>
+
+        {songs.length > 0 && (
+          <div className="collection-actions">
+            <button className="collection-play-btn" onClick={handlePlayAll}>
+              <Play size={13} fill="currentColor" /> Play All
+            </button>
+            <button className="collection-pill-btn" onClick={handleShuffle}>
+              <Shuffle size={13} /> Shuffle
+            </button>
+            <button className={`collection-pill-btn${loop ? ' active' : ''}`} onClick={toggleLoop}>
+              <Repeat size={13} /> {loop ? 'Loop On' : 'Loop'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {songs.length > 0 && (
-        <div style={P.controls}>
-          <button style={P.playAllBtn} onClick={handlePlayAll}
-            onMouseEnter={e => e.currentTarget.style.background = '#f5d470'}
-            onMouseLeave={e => e.currentTarget.style.background = '#f2ca50'}>
-            <PlayCircle size={19} />
-            Play All
-          </button>
-
-          <button style={P.iconBtn(false)} onClick={handleShuffle}
-            onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.08)'}
-            onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}>
-            <Shuffle size={17} />
-            Shuffle
-          </button>
-
-          <button style={P.iconBtn(loop)} onClick={toggleLoop}
-            onMouseEnter={e => e.currentTarget.style.background = loop ? 'rgba(242,202,80,0.18)' : 'rgba(255,255,255,0.08)'}
-            onMouseLeave={e => e.currentTarget.style.background = loop ? 'rgba(242,202,80,0.12)' : 'rgba(255,255,255,0.04)'}>
-            <Repeat size={17} />
-            {loop ? 'Loop On' : 'Loop'}
-          </button>
-        </div>
-      )}
-
       {songs.length === 0 ? (
-        <div style={P.empty}>
-          <ListMusic size={52} style={{ color: '#1e1e1e' }} />
-          <p style={{ fontSize: 16, fontWeight: 600 }}>No songs yet</p>
-          <p style={{ fontSize: 13, color: '#333' }}>Add songs from the home page or search</p>
+        <div className="collection-panel" style={{ padding: '64px 20px', textAlign: 'center', color: '#71717a' }}>
+          <ListMusic size={44} style={{ color: '#27272a', margin: '0 auto 12px' }} />
+          <p style={{ fontSize: 15, fontWeight: 600, color: '#d4d4d8' }}>No songs yet</p>
+          <p style={{ fontSize: 13, marginTop: 4 }}>Add songs from the home page or search</p>
         </div>
       ) : (
-        <div style={P.grid}>
+        <div className="collection-panel">
+          <div className="collection-table-head">
+            <span style={{ width: 24, textAlign: 'center' }}>#</span>
+            <span style={{ flex: 1 }}>Title</span>
+            <span style={{ width: 52, textAlign: 'right' }}></span>
+          </div>
           {songs.map((song, idx) => {
             const active = activeItem?.videoId === song.video_id
             const isNext = isThisPlaylistActive && !active && idx === (activeIdx + 1) % songs.length
+            const title = decodeHtml(song.title)
+            const channel = decodeHtml(song.channel)
             return (
-              <div key={song.video_id} style={P.row(active)}
+              <div
+                key={song.video_id}
+                className={`collection-row${active ? ' active' : ''}`}
                 onClick={() => handlePlay(song)}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = '#111' }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}>
-
-                <span style={{ width: 24, textAlign: 'center', fontSize: 13, color: active ? '#f2ca50' : '#555', flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
-                  {active && isPlaying
-                    ? <AudioLines size={16} style={{ color: '#f2ca50' }} />
-                    : active
-                    ? <Pause size={16} style={{ color: '#f2ca50' }} />
-                    : idx + 1}
+              >
+                <span className="collection-row-num">
+                  {active && isPlaying ? <AudioLines size={15} /> : active ? <Pause size={15} /> : idx + 1}
                 </span>
-
-                <img src={song.thumbnail} alt="" style={P.thumb} />
-
-                <div style={{ flex: 1, overflow: 'hidden' }}>
-                  <div style={{ ...P.rowTitle, color: active ? '#f2ca50' : '#e5e5e5' }}>{song.title}</div>
-                  <div style={P.rowCh}>{song.channel}</div>
+                <img src={song.thumbnail} alt="" className="collection-row-thumb" />
+                <div className="collection-row-meta">
+                  <div className="collection-row-title">{title}</div>
+                  <div className="collection-row-ch">{channel}</div>
                 </div>
-
                 {isNext && (
-                  <span style={{ fontSize: 11, color: '#555', flexShrink: 0, marginRight: 4 }}>Next</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: '#1ed760', flexShrink: 0, marginRight: 4 }}>Next</span>
                 )}
-
-                <button style={P.delBtn} onClick={e => handleRemove(e, song.video_id)}
+                {getCachedDuration(song.video_id, song.duration) && (
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#71717a', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                    {getCachedDuration(song.video_id, song.duration)}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a', display: 'flex', alignItems: 'center', padding: 6, borderRadius: 6, transition: 'color 0.15s', flexShrink: 0 }}
+                  onClick={e => handleRemove(e, song.video_id)}
                   onMouseEnter={e => e.currentTarget.style.color = '#f87171'}
-                  onMouseLeave={e => e.currentTarget.style.color = '#3a3a3a'}>
-                  <MinusCircle size={18} />
+                  onMouseLeave={e => e.currentTarget.style.color = '#71717a'}
+                  aria-label="Remove from playlist"
+                >
+                  <MinusCircle size={17} />
                 </button>
               </div>
             )

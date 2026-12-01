@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff, ArrowLeft, UserCog, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Eye, EyeOff, UserCog, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { apiFetch } from './api'
 
 function EyeBtn({ show, onToggle }) {
@@ -9,7 +9,7 @@ function EyeBtn({ show, onToggle }) {
       background: 'none', border: 'none', cursor: 'pointer', color: '#555',
       display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6, transition: 'color 0.15s'
     }}
-      onMouseEnter={e => e.currentTarget.style.color = '#f2ca50'}
+      onMouseEnter={e => e.currentTarget.style.color = '#1ed760'}
       onMouseLeave={e => e.currentTarget.style.color = '#555'}>
       {show ? <EyeOff size={18} /> : <Eye size={18} />}
     </button>
@@ -82,13 +82,13 @@ export default function AccountPage({ user, navigate, onLogout }) {
     label: { fontSize: 12, fontWeight: 600, color: '#666', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' },
     fieldWrap: { position: 'relative', marginBottom: 16 },
     input: { width: '100%', padding: '11px 40px 11px 14px', borderRadius: 10, background: '#0d0d0d', border: '1px solid #2a2a2a', color: '#e5e5e5', fontSize: 14, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', transition: 'border-color 0.2s' },
-    saveBtn: { padding: '12px 28px', borderRadius: 10, border: 'none', background: '#f2ca50', color: '#0a0a0a', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s' },
+    saveBtn: { padding: '12px 28px', borderRadius: 10, border: 'none', background: '#1ed760', color: '#0a0a0a', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s' },
     msg: (error) => ({ fontSize: 13, padding: '10px 14px', borderRadius: 8, marginBottom: 16, background: error ? 'rgba(248,113,113,0.08)' : 'rgba(74,222,128,0.08)', color: error ? '#f87171' : '#4ade80', border: `1px solid ${error ? 'rgba(248,113,113,0.2)' : 'rgba(74,222,128,0.2)'}`, display: 'flex', alignItems: 'center', gap: 8 }),
     dangerCard: { background: 'rgba(248,113,113,0.04)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 16, padding: '28px' },
     dangerTitle: { fontSize: 16, fontWeight: 700, color: '#f87171', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 },
     dangerDesc: { fontSize: 13, color: '#666', marginBottom: 20, lineHeight: 1.6 },
     deleteBtn: { padding: '12px 28px', borderRadius: 10, border: '1px solid rgba(248,113,113,0.4)', background: 'rgba(248,113,113,0.08)', color: '#f87171', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s' },
-    avatar: { width: 56, height: 56, borderRadius: '50%', background: 'linear-gradient(135deg,#f2ca50,#e8920a)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: '#0a0a0a', flexShrink: 0 },
+    avatar: { width: 56, height: 56, borderRadius: '50%', background: 'linear-gradient(135deg,#1ed760,#169c46)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: '#0a0a0a', flexShrink: 0 },
     divider: { height: 1, background: '#1a1a1a', margin: '20px 0' },
     sectionLabel: { fontSize: 11, fontWeight: 700, color: '#3a3a3a', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 },
   }
@@ -98,11 +98,6 @@ export default function AccountPage({ user, navigate, onLogout }) {
   return (
     <div style={P.page}>
       <div style={P.header}>
-        <button style={P.backBtn} onClick={() => navigate('/')}
-          onMouseEnter={e => { e.currentTarget.style.background = '#252525'; e.currentTarget.style.color = '#fff' }}
-          onMouseLeave={e => { e.currentTarget.style.background = '#1a1a1a'; e.currentTarget.style.color = '#888' }}>
-          <ArrowLeft size={20} />
-        </button>
         <div style={P.avatar}>{user?.name?.[0]?.toUpperCase()}</div>
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 800, color: '#fff' }}>My Account</h1>
@@ -113,7 +108,7 @@ export default function AccountPage({ user, navigate, onLogout }) {
       {/* Update Profile */}
       <div style={P.card}>
         <div style={P.cardTitle}>
-          <UserCog size={20} style={{ color: '#f2ca50' }} />
+          <UserCog size={20} style={{ color: '#1ed760' }} />
           Update Profile
         </div>
 
@@ -131,7 +126,7 @@ export default function AccountPage({ user, navigate, onLogout }) {
             <input style={inputStyle()} value={form.name}
               onChange={e => set('name', e.target.value)}
               placeholder="Your name"
-              onFocus={e => e.target.style.borderColor = '#f2ca50'}
+              onFocus={e => e.target.style.borderColor = '#1ed760'}
               onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
           </div>
 
@@ -145,7 +140,7 @@ export default function AccountPage({ user, navigate, onLogout }) {
               value={form.currentPassword}
               onChange={e => set('currentPassword', e.target.value)}
               placeholder="Required to save any changes"
-              onFocus={e => e.target.style.borderColor = '#f2ca50'}
+              onFocus={e => e.target.style.borderColor = '#1ed760'}
               onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
             <EyeBtn show={show.current} onToggle={() => toggleShow('current')} />
           </div>
@@ -157,7 +152,7 @@ export default function AccountPage({ user, navigate, onLogout }) {
               value={form.newPassword}
               onChange={e => set('newPassword', e.target.value)}
               placeholder="Min 6 characters"
-              onFocus={e => e.target.style.borderColor = '#f2ca50'}
+              onFocus={e => e.target.style.borderColor = '#1ed760'}
               onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
             <EyeBtn show={show.new} onToggle={() => toggleShow('new')} />
           </div>
@@ -189,7 +184,7 @@ export default function AccountPage({ user, navigate, onLogout }) {
 
           <button type="submit" style={P.saveBtn} disabled={loading}
             onMouseEnter={e => !loading && (e.currentTarget.style.background = '#f5d470')}
-            onMouseLeave={e => e.currentTarget.style.background = '#f2ca50'}>
+            onMouseLeave={e => e.currentTarget.style.background = '#1ed760'}>
             {loading ? 'Saving...' : 'Save Changes'}
           </button>
         </form>

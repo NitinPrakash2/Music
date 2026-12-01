@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, Home, Heart, Plus, ListMusic, Trash2 } from 'lucide-react'
+import { X, Home, Heart, Plus, ListMusic, Trash2, Radio, Mic2, Flame } from 'lucide-react'
 import { usePlaylists } from './PlaylistContext'
 
 export default function MobileDrawer({ open, onClose, user, liked, navigate, onLogout, currentRoute }) {
@@ -27,12 +27,12 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
   }
 
   const navItem = (active) => ({
-    display: 'flex', alignItems: 'center', gap: 12,
-    padding: '12px 20px', cursor: 'pointer', fontSize: 14, fontWeight: 600,
-    color: active ? '#f2ca50' : '#a1a1aa',
-    background: active ? 'rgba(242,202,80,0.08)' : 'transparent',
-    borderLeft: active ? '3px solid #f2ca50' : '3px solid transparent',
-    transition: 'all 0.15s',
+    display: 'flex', alignItems: 'center', gap: 14,
+    padding: '13px 22px', margin: '2px 0', cursor: 'pointer', fontSize: 14.5, fontWeight: active ? 700 : 500,
+    color: active ? '#1ed760' : '#a1a1aa',
+    background: 'transparent',
+    border: 'none',
+    transition: 'color 0.15s',
   })
 
   return (
@@ -52,8 +52,8 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
       <div style={{
         position: 'fixed', top: 0, left: 0, bottom: 0,
         width: 300, maxWidth: '85vw',
-        background: '#0a0a0a',
-        borderRight: '1px solid rgba(255,255,255,0.07)',
+        background: '#1b1d1e',
+        borderRight: '1px solid rgba(255,255,255,0.06)',
         zIndex: 150,
         display: 'flex', flexDirection: 'column',
         overflowY: 'auto', overflowX: 'hidden',
@@ -64,10 +64,10 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
       }}>
 
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 18px 12px', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <img src="/logo.svg" alt="Relaxify" style={{ width: 28, height: 28, borderRadius: 8 }} />
-            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>Relax<span style={{ color: '#f2ca50' }}>ify</span></span>
+            <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>Relax<span style={{ color: '#1ed760' }}>ify</span></span>
           </div>
           <button onClick={onClose} style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', cursor: 'pointer' }}>
             <X size={18} />
@@ -75,29 +75,44 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
         </div>
 
         {/* Nav */}
-        <div style={{ fontSize: 10, fontWeight: 700, color: '#3a3a3a', letterSpacing: '0.1em', textTransform: 'uppercase', padding: '12px 20px 4px' }}>Menu</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.02em', padding: '14px 22px 6px' }}>Menu</div>
 
         <div style={navItem(isActive('/'))} onClick={() => go('/')}>
-          <Home size={19} style={{ color: isActive('/') ? '#f2ca50' : '#555' }} />
+          <Home size={19} style={{ color: isActive('/') ? '#ffffff' : '#a1a1aa' }} fill={isActive('/') ? '#ffffff' : 'none'} />
           Home
         </div>
 
+        <div style={navItem(isActive('/radio'))} onClick={() => go('/radio')}>
+          <Radio size={19} style={{ color: isActive('/radio') ? '#ffffff' : '#a1a1aa' }} />
+          Radio
+        </div>
+
+        <div style={navItem(isActive('/artists'))} onClick={() => go('/artists')}>
+          <Mic2 size={19} style={{ color: isActive('/artists') ? '#ffffff' : '#a1a1aa' }} />
+          Artists
+        </div>
+
+        <div style={navItem(isActive('/trends'))} onClick={() => go('/trends')}>
+          <Flame size={19} style={{ color: isActive('/trends') ? '#ffffff' : '#a1a1aa' }} fill={isActive('/trends') ? '#ffffff' : 'none'} />
+          Trends
+        </div>
+
         <div style={navItem(isActive('/liked'))} onClick={() => go('/liked')}>
-          <Heart size={19} style={{ color: isActive('/liked') ? '#f2ca50' : '#555' }} fill={isActive('/liked') ? '#f2ca50' : 'none'} />
+          <Heart size={19} style={{ color: isActive('/liked') ? '#ffffff' : '#a1a1aa' }} fill={isActive('/liked') ? '#ffffff' : 'none'} />
           Liked Songs
           {likedCount > 0 && (
-            <span style={{ marginLeft: 'auto', fontSize: 10, background: 'rgba(242,202,80,0.15)', color: '#f2ca50', borderRadius: 100, padding: '2px 7px', fontWeight: 700 }}>{likedCount}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 10, background: 'rgba(30, 215, 96,0.14)', color: '#1ed760', borderRadius: 100, padding: '2px 7px', fontWeight: 700 }}>{likedCount}</span>
           )}
         </div>
 
-        <div style={{ height: 1, background: 'rgba(255,255,255,0.05)', margin: '8px 16px' }} />
+        <div style={{ height: 1, background: 'rgba(255,255,255,0.05)', margin: '10px 22px' }} />
 
         {/* My Playlists */}
-        <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px 4px' }}>
-          <span style={{ fontSize: 10, fontWeight: 700, color: '#3a3a3a', letterSpacing: '0.1em', textTransform: 'uppercase', flex: 1 }}>My Playlists</span>
-          <button onClick={() => setShowInput(v => !v)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#555', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6 }}
-            onMouseEnter={e => e.currentTarget.style.color = '#f2ca50'}
-            onMouseLeave={e => e.currentTarget.style.color = '#555'}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '10px 22px 6px' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.02em', flex: 1 }}>My Playlists</span>
+          <button onClick={() => setShowInput(v => !v)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8e8e93', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6 }}
+            onMouseEnter={e => e.currentTarget.style.color = '#1ed760'}
+            onMouseLeave={e => e.currentTarget.style.color = '#8e8e93'}>
             <Plus size={19} />
           </button>
         </div>
@@ -112,28 +127,28 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
               onKeyDown={e => { if (e.key === 'Enter') handleCreate(); if (e.key === 'Escape') { setShowInput(false); setNewName('') } }}
             />
             <button onClick={handleCreate} disabled={creating || !newName.trim()}
-              style={{ background: '#f2ca50', border: 'none', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#0a0a0a', flexShrink: 0 }}>
+              style={{ background: '#1ed760', border: 'none', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', fontSize: 12, fontWeight: 700, color: '#0a0a0a', flexShrink: 0 }}>
               {creating ? '...' : 'Add'}
             </button>
           </div>
         )}
 
         {playlists.length === 0 && !showInput && (
-          <div style={{ padding: '8px 20px', fontSize: 12, color: '#3a3a3a' }}>No playlists yet. Tap + to create.</div>
+          <div style={{ padding: '8px 22px', fontSize: 12, color: '#6b7280' }}>No playlists yet. Tap + to create.</div>
         )}
 
         {playlists.map(p => {
           const active = isActive(`/my-playlist/${p.id}`)
           return (
             <div key={p.id} onClick={() => go(`/my-playlist/${p.id}`)}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 16px 11px 20px', cursor: 'pointer', background: active ? 'rgba(242,202,80,0.06)' : 'transparent', borderLeft: active ? '3px solid #f2ca50' : '3px solid transparent', transition: 'all 0.15s' }}>
-              <ListMusic size={17} style={{ color: active ? '#f2ca50' : '#555', flexShrink: 0 }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: active ? '#f2ca50' : '#a1a1aa', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
-              <span style={{ fontSize: 11, color: '#3a3a3a', flexShrink: 0 }}>{p.song_count}</span>
+              style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 16px 10px 22px', cursor: 'pointer', background: 'transparent', border: 'none', transition: 'color 0.15s' }}>
+              <ListMusic size={17} style={{ color: active ? '#ffffff' : '#8e8e93', flexShrink: 0 }} />
+              <span style={{ fontSize: 13.5, fontWeight: active ? 700 : 500, color: active ? '#1ed760' : '#a1a1aa', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+              <span style={{ fontSize: 11, color: '#6b7280', flexShrink: 0 }}>{p.song_count}</span>
               <button onClick={e => handleDelete(e, p.id)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#3a3a3a', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6, flexShrink: 0 }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#8e8e93', display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6, flexShrink: 0 }}
                 onMouseEnter={e => e.currentTarget.style.color = '#f87171'}
-                onMouseLeave={e => e.currentTarget.style.color = '#3a3a3a'}>
+                onMouseLeave={e => e.currentTarget.style.color = '#8e8e93'}>
                 <Trash2 size={15} />
               </button>
             </div>

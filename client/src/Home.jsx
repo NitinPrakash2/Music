@@ -5,6 +5,7 @@ import {
   ListMusic, Sparkles, Flame, ChevronLeft, ChevronRight, History
 } from 'lucide-react';
 import TrackMenu from './TrackMenu';
+import { getCachedDuration, useMissingDurations } from './format';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -24,17 +25,17 @@ function TrackCard({ item, activeItem, isPlaying, downloading, liked, onPlayTrac
         <div className="track-overlay">
           <div className="play-icon">
             {isActive && downloading
-              ? <Loader2 size={20} className="spin" style={{ color: '#1a1000' }} />
+              ? <Loader2 size={20} className="spin" style={{ color: '#05190d' }} />
               : isActive && isPlaying
-                ? <Pause size={20} fill="#1a1000" stroke="#1a1000" />
-                : <Play size={20} fill="#1a1000" stroke="#1a1000" style={{ marginLeft: 2 }} />}
+                ? <Pause size={20} fill="#05190d" stroke="#05190d" />
+                : <Play size={20} fill="#05190d" stroke="#05190d" style={{ marginLeft: 2 }} />}
           </div>
           <button
             type="button"
             className="like-btn"
-            style={{ background: 'none', border: 'none', padding: 0, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#f2ca50' : '#fff' }}
+            style={{ background: 'none', border: 'none', padding: 0, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#1ed760' : '#fff' }}
             onClick={e => onToggleLike(e, item.videoId, item)}>
-            <Heart size={18} fill={liked[item.videoId] ? '#f2ca50' : 'none'} />
+            <Heart size={18} fill={liked[item.videoId] ? '#1ed760' : 'none'} />
           </button>
         </div>
       </div>
@@ -46,7 +47,14 @@ function TrackCard({ item, activeItem, isPlaying, downloading, liked, onPlayTrac
         onClick={() => playlistKey ? (window.location.hash = `/playlist/${playlistKey}`) : onPlayTrack(item)}
       >
         <p className="track-title">{item.title}</p>
-        <p className="track-channel">{item.channel}</p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+          <p className="track-channel" style={{ marginTop: 0, flex: 1, minWidth: 0 }}>{item.channel}</p>
+          {getCachedDuration(item.videoId, item.duration) && (
+            <span style={{ fontSize: 11, fontWeight: 600, color: '#8b9199', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+              {getCachedDuration(item.videoId, item.duration)}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* ⋮ button — outside thumb, uses ref for portal positioning */}
@@ -250,7 +258,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
   };
 
   const categories = [
-    { key: 'trending', title: 'Trending Now', Icon: TrendingUp },
+    { key: 'trending', title: "Today's biggest hits", Icon: TrendingUp },
     { key: 'hindiTop', title: 'Top Hindi Songs', Icon: Music },
     { key: 'englishTop', title: 'Top English Songs', Icon: Disc3 },
     { key: 'punjabi', title: 'Punjabi Hits', Icon: ListMusic },
@@ -258,194 +266,211 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
     { key: 'party', title: 'Party Anthems', Icon: Sparkles },
   ];
 
+  const sidePicks = recommended.length > 0 ? recommended.slice(0, 4) : (playlists.hindiTop || []).slice(0, 4);
+  const sidePicksTitle = recommended.length > 0 ? 'Recommended for You' : 'Top Picks';
+  useMissingDurations([
+    ...recentlyPlayed,
+    ...sidePicks,
+    ...(playlists.trending || []).slice(0, 4),
+    ...(playlists.hindiTop || []).slice(0, 4),
+    ...(playlists.englishTop || []).slice(0, 4),
+    ...(playlists.punjabi || []).slice(0, 4),
+    ...(playlists.romantic || []).slice(0, 4),
+    ...(playlists.party || []).slice(0, 4),
+  ]);
+
   if (loading) return <div className="home-loading"><Loader2 size={32} className="spin" /><p>Loading playlists...</p></div>;
   if (error) return <div className="home-error"><AlertCircle size={32} /><p>{error}</p><button onClick={() => { setLoading(true); setError(''); fetchPlaylists(); }}>Retry</button></div>;
 
   const currentSlide = heroSlides[heroIdx];
   const isSlideActive = currentSlide && activeItem?.videoId === currentSlide.videoId;
 
+  const renderSideRow = (item, list, keyPrefix) => {
+    const isRowActive = activeItem?.videoId === item.videoId;
+    return (
+      <div
+        key={`${keyPrefix}-${item.videoId}`}
+        className={`side-track-row${isRowActive ? ' active' : ''}`}
+        onClick={() => onPlayTrack(item, list)}
+      >
+        <div className="side-track-thumb">
+          <img src={item.thumbnail} alt={item.title} />
+          <div className="side-track-play">
+            {isRowActive && downloading
+              ? <Loader2 size={14} className="spin" style={{ color: '#fff' }} />
+              : isRowActive && isPlaying
+                ? <Pause size={14} fill="#fff" stroke="#fff" />
+                : <Play size={14} fill="#fff" stroke="#fff" style={{ marginLeft: 1 }} />}
+          </div>
+        </div>
+        <div className="side-track-meta">
+          <p className="side-track-title">{item.title}</p>
+          <p className="side-track-ch">{item.channel}</p>
+        </div>
+        {getCachedDuration(item.videoId, item.duration) && (
+          <span style={{ fontSize: 11, fontWeight: 600, color: '#71717a', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+            {getCachedDuration(item.videoId, item.duration)}
+          </span>
+        )}
+        <button
+          type="button"
+          className="side-track-like"
+          style={{ color: liked[item.videoId] ? '#1ed760' : 'rgba(255,255,255,0.65)' }}
+          onClick={e => { e.stopPropagation(); onToggleLike(e, item.videoId, item); }}
+        >
+          <Heart size={16} fill={liked[item.videoId] ? '#1ed760' : 'none'} />
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="home" ref={homeRef}>
-      {currentSlide ? (
-        <div className="hero-ambient-wrap">
-          <div
-            className="hero-slideshow"
-            onMouseEnter={() => setHeroPaused(true)}
-            onMouseLeave={() => setHeroPaused(false)}
-            onClick={() => onPlayTrack(currentSlide, heroSlides)}
-          >
-          <div
-            className="hero-slide-bg"
-            style={{ backgroundImage: `url(${currentSlide.thumbnail})` }}
-          />
-          <div className="hero-slide-scrim" />
+      <div className="home-layout">
+        <div className="home-main">
+          {currentSlide ? (
+            <div className="hero-ambient-wrap">
+              <div
+                className="hero-slideshow"
+                onMouseEnter={() => setHeroPaused(true)}
+                onMouseLeave={() => setHeroPaused(false)}
+                onClick={() => onPlayTrack(currentSlide, heroSlides)}
+              >
+                <div className="hero-slide-scrim" />
 
-          {/* Top-right subtle sync & refresh */}
-          <div className="hero-top-actions" onClick={e => e.stopPropagation()}>
-            {lastSync && (
-              <div className="hero-sync-pill">
-                {syncing
-                  ? <><RefreshCw size={12} className="spin" /><span>Syncing...</span></>
-                  : <><CheckCircle2 size={12} /><span>{lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></>}
+                <div className="hero-slide-content">
+                  <div className="hero-slide-meta">
+                    <div className="hero-trending-badge">
+                      <span>Trending New Hits · #{heroIdx + 1}</span>
+                    </div>
+                    <h1 className="hero-slide-title">{currentSlide.title}</h1>
+                    <p className="hero-slide-channel">{currentSlide.channel}</p>
+
+                    <div className="hero-slide-actions" onClick={e => e.stopPropagation()}>
+                      <button
+                        className="hero-play-btn"
+                        onClick={() => onPlayTrack(currentSlide, heroSlides)}
+                      >
+                        {isSlideActive && downloading
+                          ? <><Loader2 size={15} className="spin" /><span>Loading...</span></>
+                          : isSlideActive && isPlaying
+                            ? <><Pause size={15} fill="#08241d" stroke="#08241d" /><span>Playing</span></>
+                            : <span>Listen now</span>}
+                      </button>
+                      <button
+                        className={`hero-like-btn${liked[currentSlide.videoId] ? ' liked' : ''}`}
+                        onClick={e => onToggleLike(e, currentSlide.videoId, currentSlide)}
+                        title={liked[currentSlide.videoId] ? 'Unlike' : 'Like'}
+                      >
+                        <Heart size={18} fill={liked[currentSlide.videoId] ? '#1ed760' : 'none'} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="hero-slide-thumb-wrap">
+                    <img src={currentSlide.thumbnail} alt={currentSlide.title} className="hero-slide-thumb" />
+                    <div className="hero-slide-thumb-play">
+                      {isSlideActive && downloading
+                        ? <Loader2 size={24} className="spin" />
+                        : isSlideActive && isPlaying
+                          ? <Pause size={24} fill="#05190d" stroke="#05190d" />
+                          : <Play size={24} fill="#05190d" stroke="#05190d" style={{ marginLeft: 2 }} />}
+                    </div>
+                  </div>
+                </div>
+
+                {heroSlides.length > 1 && (
+                  <>
+                    <button
+                      className="hero-nav-btn prev"
+                      onClick={e => { e.stopPropagation(); setHeroIdx(i => (i - 1 + heroSlides.length) % heroSlides.length); }}
+                      aria-label="Previous trending song"
+                    >
+                      <ChevronLeft size={20} />
+                    </button>
+                    <button
+                      className="hero-nav-btn next"
+                      onClick={e => { e.stopPropagation(); setHeroIdx(i => (i + 1) % heroSlides.length); }}
+                      aria-label="Next trending song"
+                    >
+                      <ChevronRight size={20} />
+                    </button>
+                    <div className="hero-dots" onClick={e => e.stopPropagation()}>
+                      {heroSlides.map((s, i) => (
+                        <button
+                          key={s.videoId || i}
+                          className={`hero-dot${i === heroIdx ? ' active' : ''}`}
+                          onClick={() => setHeroIdx(i)}
+                          aria-label={`Slide ${i + 1}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="home-categories">
+            {categories.map(({ key, title }) => (
+              playlists[key]?.length > 0 && (
+                <div key={key} className="playlist-section visible">
+                  <div className="playlist-header">
+                    <h2>{title}</h2>
+                    <a href={`#/playlist/${key}`} className="view-all">See more</a>
+                  </div>
+                  <div className="playlist-grid">
+                    {playlists[key].slice(0, 4).map((item) => (
+                      <TrackCard
+                        key={item.videoId}
+                        item={item}
+                        activeItem={activeItem}
+                        isPlaying={isPlaying}
+                        downloading={downloading}
+                        liked={liked}
+                        onPlayTrack={onPlayTrack}
+                        onToggleLike={onToggleLike}
+                        playlistKey={key}
+                        menuOpen={menuOpen}
+                        setMenuOpen={setMenuOpen}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )
+            ))}
+          </div>
+        </div>
+
+        {(sidePicks.length > 0 || recentlyPlayed.length > 0) && (
+          <aside className="home-side">
+            {sidePicks.length > 0 && (
+              <div className="side-section side-section--picks">
+                <div className="playlist-header">
+                  <h2>{sidePicksTitle}</h2>
+                  {recommended.length === 0 && playlists.hindiTop?.length > 0 && (
+                    <a href="#/playlist/hindiTop" className="view-all">See more</a>
+                  )}
+                </div>
+                <div className="side-panel">
+                  {sidePicks.map(item => renderSideRow(item, recommended.length > 0 ? recommended : playlists.hindiTop, 'pick'))}
+                </div>
               </div>
             )}
-            <button className="hero-refresh-pill" onClick={fetchPlaylists} disabled={syncing} title="Refresh trending">
-              <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-              <span>{syncing ? 'Syncing' : 'Refresh'}</span>
-            </button>
-          </div>
 
-          <div className="hero-slide-content">
-            <div className="hero-slide-thumb-wrap">
-              <img src={currentSlide.thumbnail} alt={currentSlide.title} className="hero-slide-thumb" />
-              <div className="hero-slide-thumb-play">
-                {isSlideActive && downloading
-                  ? <Loader2 size={24} className="spin" />
-                  : isSlideActive && isPlaying
-                    ? <Pause size={24} fill="#1a1000" stroke="#1a1000" />
-                    : <Play size={24} fill="#1a1000" stroke="#1a1000" style={{ marginLeft: 2 }} />}
+            {recentlyPlayed.length > 0 && (
+              <div className="side-section side-section--recent">
+                <div className="playlist-header">
+                  <h2>Recently played</h2>
+                </div>
+                <div className="side-panel">
+                  {recentlyPlayed.slice(0, 6).map(item => renderSideRow(item, recentlyPlayed, 'recent'))}
+                </div>
               </div>
-            </div>
-
-            <div className="hero-slide-meta">
-              <div className="hero-trending-badge">
-                <Flame size={13} />
-                <span>TRENDING #{heroIdx + 1} · VIRAL NOW</span>
-              </div>
-              <h1 className="hero-slide-title">{currentSlide.title}</h1>
-              <p className="hero-slide-channel">{currentSlide.channel}</p>
-
-              <div className="hero-slide-actions" onClick={e => e.stopPropagation()}>
-                <button
-                  className="hero-play-btn"
-                  onClick={() => onPlayTrack(currentSlide, heroSlides)}
-                >
-                  {isSlideActive && downloading
-                    ? <><Loader2 size={16} className="spin" /><span>Loading...</span></>
-                    : isSlideActive && isPlaying
-                      ? <><Pause size={16} fill="#1a1000" stroke="#1a1000" /><span>Playing</span></>
-                      : <><Play size={16} fill="#1a1000" stroke="#1a1000" /><span>Play Now</span></>}
-                </button>
-                <button
-                  className={`hero-like-btn${liked[currentSlide.videoId] ? ' liked' : ''}`}
-                  onClick={e => onToggleLike(e, currentSlide.videoId, currentSlide)}
-                  title={liked[currentSlide.videoId] ? 'Unlike' : 'Like'}
-                >
-                  <Heart size={18} fill={liked[currentSlide.videoId] ? '#f2ca50' : 'none'} />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {heroSlides.length > 1 && (
-            <>
-              <button
-                className="hero-nav-btn prev"
-                onClick={e => { e.stopPropagation(); setHeroIdx(i => (i - 1 + heroSlides.length) % heroSlides.length); }}
-                aria-label="Previous trending song"
-              >
-                <ChevronLeft size={20} />
-              </button>
-              <button
-                className="hero-nav-btn next"
-                onClick={e => { e.stopPropagation(); setHeroIdx(i => (i + 1) % heroSlides.length); }}
-                aria-label="Next trending song"
-              >
-                <ChevronRight size={20} />
-              </button>
-              <div className="hero-dots" onClick={e => e.stopPropagation()}>
-                {heroSlides.map((s, i) => (
-                  <button
-                    key={s.videoId || i}
-                    className={`hero-dot${i === heroIdx ? ' active' : ''}`}
-                    onClick={() => setHeroIdx(i)}
-                    aria-label={`Slide ${i + 1}`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          </div>
-        </div>
-      ) : null}
-
-      {recentlyPlayed.length > 0 && (
-        <div className="playlist-section visible">
-          <div className="playlist-header">
-            <h2><History size={20} style={{ color: '#f2ca50' }} />Recently Played</h2>
-          </div>
-          <div className="playlist-grid">
-            {recentlyPlayed.slice(0, 6).map((item) => (
-              <TrackCard
-                key={`recent-${item.videoId}`}
-                item={item}
-                activeItem={activeItem}
-                isPlaying={isPlaying}
-                downloading={downloading}
-                liked={liked}
-                onPlayTrack={(t) => onPlayTrack(t, recentlyPlayed)}
-                onToggleLike={onToggleLike}
-                playlistKey=""
-                menuOpen={menuOpen}
-                setMenuOpen={setMenuOpen}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {recommended.length > 0 && (
-        <div className="playlist-section visible">
-          <div className="playlist-header">
-            <h2><Sparkles size={20} style={{ color: '#f2ca50' }} />Recommended for You</h2>
-          </div>
-          <div className="playlist-grid">
-            {recommended.slice(0, 6).map((item) => (
-              <TrackCard
-                key={`rec-${item.videoId}`}
-                item={item}
-                activeItem={activeItem}
-                isPlaying={isPlaying}
-                downloading={downloading}
-                liked={liked}
-                onPlayTrack={(t) => onPlayTrack(t, recommended)}
-                onToggleLike={onToggleLike}
-                playlistKey=""
-                menuOpen={menuOpen}
-                setMenuOpen={setMenuOpen}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {categories.map(({ key, title, Icon }) => (
-        playlists[key]?.length > 0 && (
-          <div key={key} className="playlist-section">
-            <div className="playlist-header">
-              <h2><Icon size={20} style={{ color: '#f2ca50' }} />{title}</h2>
-              <a href={`#/playlist/${key}`} className="view-all">View All →</a>
-            </div>
-            <div className="playlist-grid">
-              {playlists[key].map((item, idx) => (
-                <TrackCard
-                  key={item.videoId}
-                  item={item}
-                  activeItem={activeItem}
-                  isPlaying={isPlaying}
-                  downloading={downloading}
-                  liked={liked}
-                  onPlayTrack={onPlayTrack}
-                  onToggleLike={onToggleLike}
-                  playlistKey={key}
-                  menuOpen={menuOpen}
-                  setMenuOpen={setMenuOpen}
-                />
-              ))}
-            </div>
-          </div>
-        )
-      ))}
+            )}
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

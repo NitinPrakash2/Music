@@ -51,7 +51,7 @@ export default function Auth({ onAuth, onBack }) {
             align-items: center;
             justify-content: center;
             background-color: #050505;
-            background-image: radial-gradient(circle at 50% -20%, rgba(242, 202, 80, 0.15) 0%, transparent 60%);
+            background-image: radial-gradient(circle at 50% -20%, rgba(30, 215, 96, 0.15) 0%, transparent 60%);
             font-family: 'Plus Jakarta Sans', sans-serif;
             padding: 20px;
             color: #ffffff;
@@ -65,7 +65,7 @@ export default function Auth({ onAuth, onBack }) {
             position: absolute;
             width: 600px;
             height: 600px;
-            background: radial-gradient(circle, rgba(242, 202, 80, 0.03) 0%, transparent 70%);
+            background: radial-gradient(circle, rgba(30, 215, 96, 0.03) 0%, transparent 70%);
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
@@ -111,11 +111,11 @@ export default function Auth({ onAuth, onBack }) {
           }
 
           .back-btn:hover {
-            background: #f2ca50;
-            border-color: #f2ca50;
+            background: #1ed760;
+            border-color: #1ed760;
             color: #0a0a0a;
             transform: scale(1.12);
-            box-shadow: 0 6px 24px rgba(242,202,80,0.35);
+            box-shadow: 0 6px 24px rgba(30, 215, 96,0.35);
           }
 
           .back-btn:active {
@@ -133,9 +133,9 @@ export default function Auth({ onAuth, onBack }) {
             justify-content: center;
             width: 56px;
             height: 56px;
-            background: rgba(242, 202, 80, 0.1);
+            background: rgba(30, 215, 96, 0.1);
             border-radius: 18px;
-            color: #f2ca50;
+            color: #1ed760;
             margin-bottom: 16px;
           }
 
@@ -189,11 +189,11 @@ export default function Auth({ onAuth, onBack }) {
             top: 6px;
             bottom: 6px;
             width: calc(50% - 6px);
-            background: #f2ca50;
+            background: #1ed760;
             border-radius: 12px;
             transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
             z-index: 1;
-            box-shadow: 0 4px 12px rgba(242, 202, 80, 0.2);
+            box-shadow: 0 4px 12px rgba(30, 215, 96, 0.2);
           }
 
           /* Form Styles */
@@ -250,14 +250,14 @@ export default function Auth({ onAuth, onBack }) {
           }
 
           .auth-input:focus {
-            border-color: #f2ca50;
+            border-color: #1ed760;
             background: rgba(0, 0, 0, 0.8);
-            box-shadow: 0 0 0 4px rgba(242, 202, 80, 0.1);
+            box-shadow: 0 0 0 4px rgba(30, 215, 96, 0.1);
           }
 
           .auth-input:focus + .input-icon,
           .auth-input:not(:placeholder-shown) + .input-icon {
-            color: #f2ca50;
+            color: #1ed760;
           }
 
           .error-msg {
@@ -280,7 +280,7 @@ export default function Auth({ onAuth, onBack }) {
             padding: 18px;
             border-radius: 100px;
             border: none;
-            background: #f2ca50;
+            background: #1ed760;
             color: #0a0a0a;
             font-size: 1rem;
             font-weight: 700;
@@ -291,13 +291,13 @@ export default function Auth({ onAuth, onBack }) {
             justify-content: center;
             gap: 10px;
             font-family: inherit;
-            box-shadow: 0 8px 24px -6px rgba(242, 202, 80, 0.3);
+            box-shadow: 0 8px 24px -6px rgba(30, 215, 96, 0.3);
           }
 
           .submit-btn:hover:not(:disabled) {
             transform: translateY(-2px);
             background: #f5d470;
-            box-shadow: 0 12px 32px -8px rgba(242, 202, 80, 0.5);
+            box-shadow: 0 12px 32px -8px rgba(30, 215, 96, 0.5);
           }
 
           .submit-btn:disabled {
@@ -327,7 +327,7 @@ export default function Auth({ onAuth, onBack }) {
           }
 
           .auth-footer span:hover {
-            color: #f2ca50;
+            color: #1ed760;
           }
 
           .eye-btn {
@@ -345,8 +345,8 @@ export default function Auth({ onAuth, onBack }) {
           }
 
           .eye-btn:hover {
-            color: #f2ca50;
-            background: rgba(242,202,80,0.08);
+            color: #1ed760;
+            background: rgba(30, 215, 96,0.08);
           }
 
           /* Animations */
@@ -375,7 +375,7 @@ export default function Auth({ onAuth, onBack }) {
               <img src="/logo.svg" alt="Relaxify" style={{ width: 42, height: 42, borderRadius: 12 }} />
             </div>
             <h1 className="auth-title">
-              Relax<span style={{ color: '#f2ca50' }}>ify</span>
+              Relax<span style={{ color: '#1ed760' }}>ify</span>
             </h1>
             <p className="auth-subtitle">
               {isLogin ? 'Welcome back to your music.' : 'Start your ad-free journey.'}

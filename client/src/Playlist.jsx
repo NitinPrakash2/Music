@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Loader2, AlertCircle, ArrowLeft, Play, Pause, Heart } from 'lucide-react';
+import { Loader2, AlertCircle, Play, Pause, Heart } from 'lucide-react';
+import { getCachedDuration, useMissingDurations } from './format';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -20,6 +21,8 @@ export default function Playlist({ type, onPlayTrack, activeItem, isPlaying, dow
   useEffect(() => {
     fetchPlaylist();
   }, [type]);
+
+  useMissingDurations(songs);
 
   const fetchPlaylist = async () => {
     setLoading(true);
@@ -58,9 +61,6 @@ export default function Playlist({ type, onPlayTrack, activeItem, isPlaying, dow
   return (
     <div className="playlist-page">
       <div className="playlist-page-header">
-        <a href="#/" className="back-btn">
-          <ArrowLeft size={20} />
-        </a>
         <h1>{titles[type] || 'Playlist'}</h1>
         <p>{songs.length} songs</p>
       </div>
@@ -88,13 +88,18 @@ export default function Playlist({ type, onPlayTrack, activeItem, isPlaying, dow
               <p className="playlist-track-title">{item.title}</p>
               <p className="playlist-track-channel">{item.channel}</p>
             </div>
+            {getCachedDuration(item.videoId, item.duration) && (
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#71717a', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>
+                {getCachedDuration(item.videoId, item.duration)}
+              </span>
+            )}
             <button
               type="button"
               className="playlist-track-like"
-              style={{ background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#f2ca50' : '#3a3a3a' }}
+              style={{ background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', color: liked[item.videoId] ? '#1ed760' : '#3a3a3a' }}
               onClick={e => onToggleLike(e, item.videoId, item)}
             >
-              <Heart size={18} fill={liked[item.videoId] ? '#f2ca50' : 'none'} />
+              <Heart size={18} fill={liked[item.videoId] ? '#1ed760' : 'none'} />
             </button>
           </div>
         ))}

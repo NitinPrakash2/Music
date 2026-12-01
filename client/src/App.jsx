@@ -3,7 +3,7 @@ import {
   Search as SearchIcon, X, History, LogOut, UserCog,
   SkipBack, SkipForward, Play, Pause, Loader2,
   Heart, ChevronUp, ChevronDown, VolumeX, Volume1, Volume2,
-  Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music
+  Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music, ListOrdered
 } from 'lucide-react'
 import TrackMenu from './TrackMenu'
 import { resolveStreamUrl, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
@@ -13,12 +13,16 @@ import Playlist from './Playlist'
 import LikedPage from './LikedPage'
 import UserPlaylistPage from './UserPlaylistPage'
 import AccountPage from './AccountPage'
+import RadioPage from './RadioPage'
+import ArtistsPage from './ArtistsPage'
+import TrendsPage from './TrendsPage'
 import Landing from './Landing'
 import Auth from './Auth'
 import Sidebar from './Sidebar'
 import { apiFetch } from './api'
 import { PlaylistProvider, usePlaylists } from './PlaylistContext'
 import MobileDrawer from './MobileDrawer'
+import { extractThumbnailTheme } from './colorExtract'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -46,12 +50,44 @@ function AppInner() {
   const [progress, setProgress] = useState(0)
   const [currentTime, setCurrentTime] = useState('0:00')
   const [duration, setDuration] = useState('0:00')
-  const [volume, setVolume] = useState(0.7)
+  const [volume, setVolume] = useState(() => {
+    const saved = parseFloat(localStorage.getItem('rx_volume'))
+    return Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 1
+  })
   const [downloading, setDownloading] = useState(false)
   const [buffering, setBuffering] = useState(false)
   const [showVol, setShowVol] = useState(false)
   const [showCard, setShowCard] = useState(false)
   const [cardClosing, setCardClosing] = useState(false)
+  const [queueMenuOpen, setQueueMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const onPlayNext = (e) => {
+      const item = e.detail
+      if (!item?.videoId) return
+      setQueue(prev => {
+        const filtered = prev.filter(x => x.videoId !== item.videoId)
+        if (!activeItem?.videoId) return [item, ...filtered]
+        const idx = filtered.findIndex(x => x.videoId === activeItem.videoId)
+        if (idx === -1) return [activeItem, item, ...filtered]
+        const next = [...filtered]
+        next.splice(idx + 1, 0, item)
+        return next
+      })
+    }
+    window.addEventListener('rx:play-next', onPlayNext)
+    return () => window.removeEventListener('rx:play-next', onPlayNext)
+  }, [activeItem?.videoId])
+  const [npTheme, setNpTheme] = useState({ rgb: '30, 215, 96', rgb2: '22, 156, 70', fg: '#07120c' })
+
+  useEffect(() => {
+    let cancelled = false
+    if (!activeItem?.thumbnail) return
+    extractThumbnailTheme(activeItem.thumbnail).then((theme) => {
+      if (!cancelled) setNpTheme(theme)
+    })
+    return () => { cancelled = true }
+  }, [activeItem?.thumbnail])
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState('off')
   const [queue, setQueue] = useState([])
@@ -170,6 +206,7 @@ function AppInner() {
   const barSeekRef = useRef(null)
   const cardSeekRef = useRef(null)
   const volBarVertRef = useRef(null)
+  const volWrapRef = useRef(null)
 
   const queueRef = useRef([])
   const activeItemRef = useRef(null)
@@ -544,6 +581,16 @@ function AppInner() {
     if (!audio) return
     if (audio.duration && isFinite(audio.duration)) {
       setDuration(fmt(audio.duration))
+      const durSec = Math.floor(audio.duration)
+      if (durSec > 0 && activeItem?.videoId) {
+        setRecentlyPlayed(prev => {
+          const target = prev.find(x => x.videoId === activeItem.videoId)
+          if (!target || target.duration > 0) return prev
+          const next = prev.map(x => x.videoId === activeItem.videoId ? { ...x, duration: durSec } : x)
+          try { localStorage.setItem('rx_recently_played', JSON.stringify(next)) } catch {}
+          return next
+        })
+      }
     }
     if (pendingResumeTimeRef.current > 0) {
       const target = Math.min(pendingResumeTimeRef.current, audio.duration || pendingResumeTimeRef.current)
@@ -624,6 +671,26 @@ function AppInner() {
       if (volVert) volVert.removeEventListener('touchstart', handleVolume)
     }
   }, [showCard, showVol])
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume
+    try { localStorage.setItem('rx_volume', String(volume)) } catch {}
+  }, [volume])
+
+  useEffect(() => {
+    if (!showVol) return
+    const onOutside = (e) => {
+      if (volWrapRef.current && !volWrapRef.current.contains(e.target)) {
+        setShowVol(false)
+      }
+    }
+    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('touchstart', onOutside)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('touchstart', onOutside)
+    }
+  }, [showVol])
 
   const drag = (barRef, onMove) => (e) => {
     if (e.cancelable) e.preventDefault()
@@ -971,6 +1038,12 @@ function AppInner() {
     content = <Playlist type={type} onPlayTrack={play} activeItem={activeItem} isPlaying={isPlaying} downloading={downloading} liked={liked} onToggleLike={toggleLike} />
   } else if (route === '/liked') {
     content = <LikedPage onPlayTrack={play} activeItem={activeItem} isPlaying={isPlaying} downloading={downloading} liked={liked} onToggleLike={toggleLike} navigate={navigate} />
+  } else if (route === '/radio') {
+    content = <RadioPage onPlayTrack={(item, list) => { if (list) setQueue(list); play(item) }} activeItem={activeItem} isPlaying={isPlaying} downloading={downloading} liked={liked} onToggleLike={toggleLike} />
+  } else if (route === '/artists') {
+    content = <ArtistsPage recentlyPlayed={recentlyPlayed} onPlayTrack={(item, list) => { if (list) setQueue(list); play(item) }} activeItem={activeItem} isPlaying={isPlaying} liked={liked} onToggleLike={toggleLike} />
+  } else if (route === '/trends') {
+    content = <TrendsPage onPlayTrack={(item, list) => { if (list) setQueue(list); play(item) }} activeItem={activeItem} isPlaying={isPlaying} liked={liked} onToggleLike={toggleLike} />
   } else if (route.startsWith('/my-playlist/')) {
     const id = route.split('/')[2]
     content = <UserPlaylistPage playlistId={id} onPlayTrack={play} onSetQueue={setQueue} onSetRepeat={setRepeat} activeItem={activeItem} isPlaying={isPlaying} navigate={navigate} />
@@ -989,8 +1062,8 @@ function AppInner() {
       }}>
         <div style={{
           width: 74, height: 74, borderRadius: 22, marginBottom: 20,
-          background: 'rgba(242,202,80,0.12)', border: '1px solid rgba(242,202,80,0.32)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f2ca50'
+          background: 'rgba(30, 215, 96,0.12)', border: '1px solid rgba(30, 215, 96,0.32)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#1ed760'
         }}>
           <Download size={34} />
         </div>
@@ -999,8 +1072,8 @@ function AppInner() {
           {updateRequired.message}
         </p>
         <div style={{
-          fontSize: 12, color: '#f2ca50', background: 'rgba(242,202,80,0.1)',
-          border: '1px solid rgba(242,202,80,0.25)', borderRadius: 999,
+          fontSize: 12, color: '#1ed760', background: 'rgba(30, 215, 96,0.1)',
+          border: '1px solid rgba(30, 215, 96,0.25)', borderRadius: 999,
           padding: '6px 14px', marginBottom: 24, fontWeight: 700
         }}>
           Latest Version: v{updateRequired.latestVersion}
@@ -1012,7 +1085,7 @@ function AppInner() {
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
             padding: '12px 26px', borderRadius: 100, border: 'none',
-            background: 'linear-gradient(135deg,#f2ca50,#d4a12a)', color: '#1a1000',
+            background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
             fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit'
           }}
         >
@@ -1032,8 +1105,8 @@ function AppInner() {
       }}>
         <div style={{
           width: 72, height: 72, borderRadius: 20, marginBottom: 20,
-          background: 'rgba(242,202,80,0.1)', border: '1px solid rgba(242,202,80,0.28)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f2ca50'
+          background: 'rgba(30, 215, 96,0.1)', border: '1px solid rgba(30, 215, 96,0.28)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#1ed760'
         }}>
           <WifiOff size={34} />
         </div>
@@ -1047,7 +1120,7 @@ function AppInner() {
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
             padding: '11px 24px', borderRadius: 100, border: 'none',
-            background: 'linear-gradient(135deg,#f2ca50,#d4a12a)', color: '#1a1000',
+            background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
             fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit'
           }}
         >
@@ -1110,19 +1183,14 @@ function AppInner() {
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', minWidth: 0 }}>
           <div className={`topbar${searchOpen ? ' search-open' : ''}`}>
-            {/* Left: hamburgers + logo (logo shown when sidebar is closed or on mobile) */}
+            {/* Left: mobile drawer hamburger + logo (shown on mobile) */}
             <div className="topbar-left-group">
-              <button className={`hamburger-btn${sidebarOpen ? ' open' : ''}`} onClick={() => setSidebarOpen(v => !v)}>
-                <span className="hamburger-line" />
-                <span className="hamburger-line" />
-                <span className="hamburger-line" />
-              </button>
               <button className="mobile-hamburger" onClick={() => setDrawerOpen(true)}>
                 <span className="hamburger-line" />
                 <span className="hamburger-line" />
                 <span className="hamburger-line" />
               </button>
-              <div className={`topbar-left${sidebarOpen ? ' desktop-hidden' : ''}`} onClick={() => navigate('/')}>
+              <div className="topbar-left desktop-hidden" onClick={() => navigate('/')}>
                 <img src="/logo.svg" alt="Relaxify" className="topbar-logo-icon" style={{ borderRadius: 8 }} />
                 <span className="topbar-logo-text">Relax<span>ify</span></span>
               </div>
@@ -1144,7 +1212,7 @@ function AppInner() {
                   className={`topbar-search-pill${searchFocused ? ' focused' : ''}`}
                   onSubmit={e => { e.preventDefault(); handleSearch() }}
                 >
-                  <SearchIcon size={17} style={{ flexShrink: 0, color: searchFocused ? '#f2ca50' : '#888', transition: 'color 0.2s' }} />
+                  <SearchIcon size={17} style={{ flexShrink: 0, color: searchFocused ? '#1ed760' : '#888', transition: 'color 0.2s' }} />
                   <input
                     ref={searchInputRef}
                     enterKeyHint="search"
@@ -1429,7 +1497,7 @@ function AppInner() {
               onClick={() => triggerTrackDownload(activeItem, API)}
               title="Download Audio"
               style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 4, color: '#a1a1aa', transition: 'color 0.15s' }}
-              onMouseEnter={e => e.currentTarget.style.color = '#f2ca50'}
+              onMouseEnter={e => e.currentTarget.style.color = '#1ed760'}
               onMouseLeave={e => e.currentTarget.style.color = '#a1a1aa'}
             >
               <Download size={18} />
@@ -1438,10 +1506,10 @@ function AppInner() {
           <button
             type="button"
             className="bar-like"
-            style={{ background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', color: liked[activeItem?.videoId] ? '#f2ca50' : '#3a3a3a' }}
+            style={{ background: 'none', border: 'none', padding: 4, display: 'flex', alignItems: 'center', color: liked[activeItem?.videoId] ? '#1ed760' : '#3a3a3a' }}
             onClick={e => activeItem && toggleLike(e, activeItem.videoId, activeItem)}
           >
-            <Heart size={19} fill={liked[activeItem?.videoId] ? '#f2ca50' : 'none'} />
+            <Heart size={19} fill={liked[activeItem?.videoId] ? '#1ed760' : 'none'} />
           </button>
           <button className="bar-expand" onClick={() => setShowCard(true)}>
             <ChevronUp size={20} />
@@ -1462,10 +1530,15 @@ function AppInner() {
         >
           <div
             className={`np-card${cardClosing ? ' closing' : ''}`}
-            style={(cardDragY > 0 || cardDismissing) ? {
-              transform: `translate3d(0, ${cardDragY}px, 0) scale(${cardDismissing ? 0.96 : Math.max(0.95, 1 - cardDragY / 3200)})`,
-              transition: (cardDragStartRef.current !== null && !cardDismissing) ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
-            } : undefined}
+            style={{
+              '--np-rgb': npTheme.rgb,
+              '--np-rgb2': npTheme.rgb2,
+              '--np-fg': npTheme.fg,
+              ...((cardDragY > 0 || cardDismissing) ? {
+                transform: `translate3d(0, ${cardDragY}px, 0) scale(${cardDismissing ? 0.96 : Math.max(0.95, 1 - cardDragY / 3200)})`,
+                transition: (cardDragStartRef.current !== null && !cardDismissing) ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
+              } : {}),
+            }}
             onClick={e => e.stopPropagation()}
             onTouchStart={(e) => {
               if (e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
@@ -1525,7 +1598,6 @@ function AppInner() {
                   <ChevronDown size={22} />
                 </button>
                 <div className="np-label-wrap">
-                  <span className="np-label">Now Playing</span>
                   {(sleepTargetAt || sleepEndOfTrack) && (
                     <button
                       type="button"
@@ -1539,7 +1611,7 @@ function AppInner() {
                   )}
                 </div>
                 <div className="np-header-right">
-                  <div className="np-vol-wrap">
+                  <div className="np-vol-wrap" ref={volWrapRef}>
                     {showVol && (
                       <div className="np-vol-popup">
                         <span className="np-vol-pct">{Math.round(volume * 100)}</span>
@@ -1551,7 +1623,7 @@ function AppInner() {
                         </div>
                       </div>
                     )}
-                    <button className="np-vol-btn np-icon-btn" onClick={() => setShowVol(v => !v)} title="Volume">
+                    <button className={`np-vol-btn np-icon-btn${showVol ? ' active' : ''}`} onClick={() => setShowVol(v => !v)} title="Volume">
                       {volume === 0 ? <VolumeX size={17} /> : volume < 0.5 ? <Volume1 size={17} /> : <Volume2 size={17} />}
                     </button>
                   </div>
@@ -1559,10 +1631,10 @@ function AppInner() {
                     type="button"
                     className="np-like np-icon-btn"
                     title={liked[activeItem.videoId] ? 'Unlike' : 'Like'}
-                    style={{ color: liked[activeItem.videoId] ? '#f2ca50' : 'rgba(255,255,255,0.55)' }}
+                    style={{ color: liked[activeItem.videoId] ? `rgb(${npTheme.rgb})` : 'rgba(255,255,255,0.55)' }}
                     onClick={e => toggleLike(e, activeItem.videoId, activeItem)}
                   >
-                    <Heart size={17} fill={liked[activeItem.videoId] ? '#f2ca50' : 'none'} />
+                    <Heart size={17} fill={liked[activeItem.videoId] ? `rgb(${npTheme.rgb})` : 'none'} />
                   </button>
                   <button
                     type="button"
@@ -1574,9 +1646,17 @@ function AppInner() {
                   </button>
                   <button
                     type="button"
+                    className={`np-icon-btn${queueMenuOpen ? ' active' : ''}`}
+                    title="Up Next Queue"
+                    onClick={e => { e.stopPropagation(); setSleepMenuOpen(false); setQueueMenuOpen(v => !v) }}
+                  >
+                    <ListOrdered size={17} />
+                  </button>
+                  <button
+                    type="button"
                     className={`np-icon-btn${(sleepTargetAt || sleepEndOfTrack || sleepMenuOpen) ? ' active' : ''}`}
                     title="Sleep Timer"
-                    onClick={e => { e.stopPropagation(); setSleepPendingMin(null); setSleepMenuOpen(v => !v) }}
+                    onClick={e => { e.stopPropagation(); setQueueMenuOpen(false); setSleepPendingMin(null); setSleepMenuOpen(v => !v) }}
                   >
                     <Moon size={17} />
                   </button>
@@ -1601,6 +1681,49 @@ function AppInner() {
                 </div>
               </div>
 
+              {queueMenuOpen && (
+                <div
+                  className="np-sleep-backdrop"
+                  onClick={() => setQueueMenuOpen(false)}
+                  onWheel={e => e.stopPropagation()}
+                  onTouchMove={e => e.stopPropagation()}
+                >
+                  <div className="np-sleep-sheet" style={{ maxHeight: 360, display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+                    <div className="np-sleep-head">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <ListOrdered size={17} style={{ color: `rgb(${npTheme.rgb})` }} />
+                        <span>Up Next</span>
+                      </div>
+                      <span className="np-sleep-live">{queue.length} tracks</span>
+                    </div>
+                    <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, scrollbarWidth: 'none' }}>
+                      {queue.length === 0 ? (
+                        <div style={{ padding: '24px 8px', textAlign: 'center', color: '#71717a', fontSize: 13 }}>
+                          Queue is empty. Play a playlist or use "Play Next".
+                        </div>
+                      ) : queue.map((qItem, idx) => {
+                        const isCur = qItem.videoId === activeItem?.videoId
+                        return (
+                          <div
+                            key={`${qItem.videoId}-${idx}`}
+                            className={`np-sleep-opt${isCur ? ' selected' : ''}`}
+                            style={{ gap: 10, padding: '8px 10px' }}
+                            onClick={() => { play(qItem); setQueueMenuOpen(false) }}
+                          >
+                            <img src={qItem.thumbnail} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.title}</div>
+                              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.channel}</div>
+                            </div>
+                            {isCur && <span className="np-sleep-dot" />}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {sleepMenuOpen && (
                 <div
                   className="np-sleep-backdrop"
@@ -1611,7 +1734,7 @@ function AppInner() {
                   <div className="np-sleep-sheet" onClick={e => e.stopPropagation()}>
                     <div className="np-sleep-head">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Moon size={17} style={{ color: '#f2ca50' }} />
+                        <Moon size={17} style={{ color: `rgb(${npTheme.rgb})` }} />
                         <span>{sleepPendingMin ? 'When timer ends' : 'Sleep Timer'}</span>
                       </div>
                       {(sleepTargetAt || sleepEndOfTrack) && !sleepPendingMin && (
@@ -1629,7 +1752,7 @@ function AppInner() {
                           onClick={() => startSleepTimer(sleepPendingMin, false)}
                         >
                           <div className="np-sleep-choice-left">
-                            <Pause size={16} style={{ color: '#f2ca50' }} />
+                            <Pause size={16} style={{ color: `rgb(${npTheme.rgb})` }} />
                             <div>
                               <div className="np-sleep-choice-title">Stop immediately</div>
                               <div className="np-sleep-sub">
@@ -1645,7 +1768,7 @@ function AppInner() {
                           onClick={() => startSleepTimer(sleepPendingMin, true)}
                         >
                           <div className="np-sleep-choice-left">
-                            <Music size={16} style={{ color: '#f2ca50' }} />
+                            <Music size={16} style={{ color: `rgb(${npTheme.rgb})` }} />
                             <div>
                               <div className="np-sleep-choice-title">Finish current track</div>
                               <div className="np-sleep-sub">
@@ -1728,7 +1851,7 @@ function AppInner() {
                 <div className="np-lyrics-wrap">
                   {lyricsLoading ? (
                     <div className="np-lyrics-empty">
-                      <Loader2 size={26} className="spin" style={{ color: '#f2ca50' }} />
+                      <Loader2 size={26} className="spin" style={{ color: `rgb(${npTheme.rgb})` }} />
                       <span>Finding synced lyrics...</span>
                     </div>
                   ) : displayLyrics.length > 0 ? (
