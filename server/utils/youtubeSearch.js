@@ -30,6 +30,53 @@ const parseIsoDuration = (iso = '') => {
   return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
 };
 
+const parseLengthText = (text = '') => {
+  const parts = String(text || '').trim().split(':').map((n) => parseInt(n, 10));
+  if (parts.some(Number.isNaN)) return 0;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return 0;
+};
+
+const innertubeSearch = async (query) => {
+  const res = await axios.post(
+    'https://www.youtube.com/youtubei/v1/search',
+    {
+      context: {
+        client: {
+          clientName: 'WEB',
+          clientVersion: '2.20241126.01.00',
+          hl: 'en',
+          gl: 'US',
+        },
+      },
+      query,
+    },
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      timeout: 6000,
+    }
+  );
+  const sections = res.data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+  const videos = [];
+  for (const sec of sections) {
+    for (const item of sec?.itemSectionRenderer?.contents || []) {
+      const v = item?.videoRenderer;
+      if (!v?.videoId) continue;
+      const title = v.title?.runs?.map((r) => r.text).join('') || '';
+      const channel = v.ownerText?.runs?.[0]?.text || 'YouTube';
+      const seconds = parseLengthText(v.lengthText?.simpleText || '');
+      const thumbs = v.thumbnail?.thumbnails || [];
+      const thumbnail = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+      videos.push({ videoId: v.videoId, title, channel, seconds, thumbnail });
+    }
+  }
+  return videos;
+};
+
 const isMusicCandidate = (title = '', seconds = 0) => {
   if (NON_MUSIC_RE.test(title)) return false;
   // Filter out all YouTube Shorts (< 60s) without capping legitimate long songs
@@ -111,29 +158,53 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
     }
   }
 
-  // Zero-quota fallback via yt-search with timeout + retry
+  // Zero-quota InnerTube JSON search (immune to Node HTTP header overflow) + yt-search fallback
   const searchTerm = HAS_MUSIC_WORD_RE.test(query) ? query : `${query} song`;
   let videos = [];
   try {
-    const r = await withTimeout(yts(searchTerm), 6500);
-    videos = r?.videos || [];
-  } catch {
-    if (searchTerm !== query) {
-      try {
-        const r2 = await withTimeout(yts(query), 6500);
-        videos = r2?.videos || [];
-      } catch {}
+    videos = await innertubeSearch(searchTerm);
+    if (videos.length === 0 && searchTerm !== query) {
+      videos = await innertubeSearch(query);
+    }
+  } catch (err) {
+    console.warn('[INNERTUBE SEARCH FALLBACK]', err.message);
+  }
+
+  if (videos.length === 0) {
+    try {
+      const r = await withTimeout(yts(searchTerm), 6500);
+      videos = (r?.videos || []).map((v) => ({
+        videoId: v.videoId,
+        title: v.title,
+        channel: v.author?.name || 'YouTube',
+        seconds: v.seconds || 0,
+        thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+      }));
+    } catch {
+      if (searchTerm !== query) {
+        try {
+          const r2 = await withTimeout(yts(query), 6500);
+          videos = (r2?.videos || []).map((v) => ({
+            videoId: v.videoId,
+            title: v.title,
+            channel: v.author?.name || 'YouTube',
+            seconds: v.seconds || 0,
+            thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+          }));
+        } catch {}
+      }
     }
   }
+
   return videos
     .filter((v) => isMusicCandidate(v.title, v.seconds || 0))
     .map((v, idx) => ({
       videoId: v.videoId,
       title: v.title,
-      channel: v.author?.name || 'YouTube',
+      channel: v.channel || 'YouTube',
       duration: v.seconds || 0,
       thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-      _rank: idx - audioPriorityScore(v.title, v.author?.name || '') * 1.5,
+      _rank: idx - audioPriorityScore(v.title, v.channel || '') * 1.5,
     }))
     .sort((a, b) => a._rank - b._rank)
     .slice(0, maxResults)
