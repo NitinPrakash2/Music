@@ -174,6 +174,7 @@ function AppInner() {
           setIsPlaying(false)
           setUpdateRequired({
             latestVersion: data.latestApkVersion || 'New',
+            apkUrl: data.apkUrl || 'https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk',
             message: data.message || 'Please update your Relaxify app to continue.',
           })
         } else {
@@ -1078,20 +1079,46 @@ function AppInner() {
         }}>
           Latest Version: v{updateRequired.latestVersion}
         </div>
-        <button
-          type="button"
-          onClick={checkAppUpdate}
-          disabled={checkingUpdate}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 8,
-            padding: '12px 26px', borderRadius: 100, border: 'none',
-            background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
-            fontSize: 13, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit'
-          }}
-        >
-          <RefreshCw size={15} className={checkingUpdate ? 'spin' : ''} />
-          {checkingUpdate ? 'Checking...' : 'Check Again'}
-        </button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, width: '100%', maxWidth: 260 }}>
+          {updateRequired.apkUrl && (
+            <a
+              href={updateRequired.apkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                e.preventDefault()
+                window.open(updateRequired.apkUrl, '_system') || window.open(updateRequired.apkUrl, '_blank')
+              }}
+              style={{
+                width: '100%',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                padding: '13px 24px', borderRadius: 100, border: 'none', textDecoration: 'none',
+                background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
+                fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
+                boxShadow: '0 8px 24px rgba(30, 215, 96, 0.35)'
+              }}
+            >
+              <Download size={16} />
+              Download New Version
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={checkAppUpdate}
+            disabled={checkingUpdate}
+            style={{
+              width: '100%',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+              padding: '11px 24px', borderRadius: 100,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(255,255,255,0.06)', color: '#e4e4e7',
+              fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit'
+            }}
+          >
+            <RefreshCw size={15} className={checkingUpdate ? 'spin' : ''} />
+            {checkingUpdate ? 'Checking...' : 'Check Again'}
+          </button>
+        </div>
       </div>
     )
   }
