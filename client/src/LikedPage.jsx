@@ -23,13 +23,14 @@ export default function LikedPage({ onPlayTrack, activeItem, isPlaying, liked, o
 
   const handlePlayAll = () => {
     if (!songs.length) return
-    onPlayTrack(toTrack(songs[0]))
+    const list = songs.map(toTrack)
+    onPlayTrack(list[0], list)
   }
 
   const handleShuffle = () => {
     if (!songs.length) return
-    const pick = songs[Math.floor(Math.random() * songs.length)]
-    onPlayTrack(toTrack(pick))
+    const list = [...songs].sort(() => Math.random() - 0.5).map(toTrack)
+    onPlayTrack(list[0], list)
   }
 
   if (loading) {
@@ -84,7 +85,7 @@ export default function LikedPage({ onPlayTrack, activeItem, isPlaying, liked, o
               <div
                 key={song.video_id}
                 className={`collection-row${active ? ' active' : ''}`}
-                onClick={() => onPlayTrack(toTrack(song))}
+                onClick={() => onPlayTrack(toTrack(song), songs.map(toTrack))}
               >
                 <span className="collection-row-num">
                   {active && isPlaying ? <AudioLines size={15} /> : idx + 1}

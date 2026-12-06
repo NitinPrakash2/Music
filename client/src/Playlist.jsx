@@ -70,7 +70,7 @@ export default function Playlist({ type, onPlayTrack, activeItem, isPlaying, dow
           <div
             key={item.videoId}
             className={`playlist-track${activeItem?.videoId === item.videoId ? ' active' : ''}`}
-            onClick={() => onPlayTrack(item)}
+            onClick={() => onPlayTrack(item, songs)}
           >
             <div className="playlist-track-num">{idx + 1}</div>
             <div className="playlist-track-thumb">

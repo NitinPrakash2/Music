@@ -9,6 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -16,6 +19,7 @@ import android.os.PowerManager;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
+import android.view.KeyEvent;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -38,6 +42,8 @@ public class RelaxifyMediaService extends Service {
     public static final String ACTION_STOP = "com.relaxify.app.ACTION_STOP";
 
     private MediaSessionCompat mediaSession;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
     private PowerManager.WakeLock wakeLock;
     private WifiManager.WifiLock wifiLock;
     private final ExecutorService imgExecutor = Executors.newSingleThreadExecutor();
@@ -57,7 +63,40 @@ public class RelaxifyMediaService extends Service {
         createChannel();
 
         mediaSession = new MediaSessionCompat(this, "RelaxifyMediaSession");
+        mediaSession.setFlags(
+            MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS |
+            MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
+        );
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
+            @Override
+            public boolean onMediaButtonEvent(Intent mediaButtonEvent) {
+                if (mediaButtonEvent != null && Intent.ACTION_MEDIA_BUTTON.equals(mediaButtonEvent.getAction())) {
+                    KeyEvent ke = mediaButtonEvent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                    if (ke != null && ke.getAction() == KeyEvent.ACTION_DOWN) {
+                        int code = ke.getKeyCode();
+                        if (code == KeyEvent.KEYCODE_MEDIA_NEXT) {
+                            RelaxifyAudioPlugin.emitMediaAction("next", -1);
+                            return true;
+                        } else if (code == KeyEvent.KEYCODE_MEDIA_PREVIOUS) {
+                            RelaxifyAudioPlugin.emitMediaAction("prev", -1);
+                            return true;
+                        } else if (code == KeyEvent.KEYCODE_MEDIA_PLAY) {
+                            RelaxifyAudioPlugin.emitMediaAction("play", -1);
+                            return true;
+                        } else if (code == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                            RelaxifyAudioPlugin.emitMediaAction("pause", -1);
+                            return true;
+                        } else if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || code == KeyEvent.KEYCODE_HEADSETHOOK) {
+                            if (ke.getRepeatCount() == 0) {
+                                RelaxifyAudioPlugin.emitMediaAction(curPlaying ? "pause" : "play", -1);
+                            }
+                            return true;
+                        }
+                    }
+                }
+                return super.onMediaButtonEvent(mediaButtonEvent);
+            }
+
             @Override
             public void onPlay() {
                 RelaxifyAudioPlugin.emitMediaAction("play", -1);
@@ -84,6 +123,7 @@ public class RelaxifyMediaService extends Service {
             }
         });
         mediaSession.setActive(true);
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
@@ -145,6 +185,27 @@ public class RelaxifyMediaService extends Service {
         try {
             if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
             if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
+            if (audioManager != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (focusRequest == null) {
+                        focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build())
+                            .setAcceptsDelayedFocusGain(true)
+                            .setOnAudioFocusChangeListener(focusChange -> {
+                                if (focusChange == AudioManager.AUDIOFOCUS_LOSS || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                                    RelaxifyAudioPlugin.emitMediaAction("pause", -1);
+                                }
+                            })
+                            .build();
+                    }
+                    audioManager.requestAudioFocus(focusRequest);
+                } else {
+                    audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                }
+            }
         } catch (Exception ignored) {}
     }
 

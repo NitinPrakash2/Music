@@ -5,7 +5,7 @@ import { fmtDuration } from './format';
 
 const API = import.meta.env.VITE_API_URL || '';
 
-function SearchCard({ item, activeItem, isPlaying, downloading, liked, onPlayTrack, onToggleLike, menuOpen, setMenuOpen }) {
+function SearchCard({ item, list, activeItem, isPlaying, downloading, liked, onPlayTrack, onToggleLike, menuOpen, setMenuOpen }) {
   const btnRef = useRef(null)
   const isActive = activeItem?.videoId === item.videoId
   const isOpen = menuOpen === item.videoId
@@ -14,7 +14,7 @@ function SearchCard({ item, activeItem, isPlaying, downloading, liked, onPlayTra
   return (
     <div style={{ position: 'relative' }}
       className={`track-card${isActive ? ' active' : ''}${isActive && downloading ? ' loading' : ''}`}
-      onClick={() => onPlayTrack(item)}>
+      onClick={() => onPlayTrack(item, list)}>
       <div className="track-thumb">
         <img src={item.thumbnail} alt={item.title} />
         <div className="track-overlay">
@@ -148,6 +148,7 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
               <SearchCard
                 key={item.videoId}
                 item={item}
+                list={results}
                 activeItem={activeItem}
                 isPlaying={isPlaying}
                 downloading={downloading}

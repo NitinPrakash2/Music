@@ -10,7 +10,7 @@ import { getCachedDuration, useMissingDurations } from './format';
 const API = import.meta.env.VITE_API_URL || '';
 
 // Per-card wrapper that holds its own anchorRef
-function TrackCard({ item, activeItem, isPlaying, downloading, liked, onPlayTrack, onToggleLike, playlistKey, menuOpen, setMenuOpen }) {
+function TrackCard({ item, list, activeItem, isPlaying, downloading, liked, onPlayTrack, onToggleLike, playlistKey, menuOpen, setMenuOpen }) {
   const btnRef = useRef(null)
   const isActive = activeItem?.videoId === item.videoId
   const isOpen = menuOpen === item.videoId
@@ -20,7 +20,7 @@ function TrackCard({ item, activeItem, isPlaying, downloading, liked, onPlayTrac
       className={`track-card${isActive ? ' active' : ''}${isActive && downloading ? ' loading' : ''}`}>
 
       {/* Thumbnail */}
-      <div className="track-thumb" onClick={() => onPlayTrack(item)}>
+      <div className="track-thumb" onClick={() => onPlayTrack(item, list)}>
         <img src={item.thumbnail} alt={item.title} />
         <div className="track-overlay">
           <div className="play-icon">
@@ -424,6 +424,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
                       <TrackCard
                         key={item.videoId}
                         item={item}
+                        list={playlists[key]}
                         activeItem={activeItem}
                         isPlaying={isPlaying}
                         downloading={downloading}

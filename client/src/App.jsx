@@ -763,7 +763,14 @@ function AppInner() {
     })
   }
 
-  const play = async (item) => {
+  const play = async (item, list = null) => {
+    if (Array.isArray(list) && list.length > 0) {
+      queueRef.current = list
+      setQueue(list)
+    } else if (!queueRef.current.length && item?.videoId) {
+      queueRef.current = [item]
+      setQueue([item])
+    }
     if (item?.videoId) {
       playedHistoryRef.current.add(item.videoId)
       recordRecentlyPlayed(item)
@@ -858,8 +865,8 @@ function AppInner() {
       })
       navigator.mediaSession.setActionHandler('play', () => { audioRef.current?.play(); setIsPlaying(true) })
       navigator.mediaSession.setActionHandler('pause', () => { audioRef.current?.pause(); setIsPlaying(false) })
-      navigator.mediaSession.setActionHandler('nexttrack', playNext)
-      navigator.mediaSession.setActionHandler('previoustrack', playPrev)
+      navigator.mediaSession.setActionHandler('nexttrack', () => playNextRef.current?.())
+      navigator.mediaSession.setActionHandler('previoustrack', () => playPrevRef.current?.())
     }
   }
 
@@ -937,19 +944,42 @@ function AppInner() {
     }
   }
 
-  const playNext = () => {
+  const playNext = async () => {
     const q = queueRef.current
     const cur = activeItemRef.current
-    if (!q.length) return
-    const idx = q.findIndex(r => r.videoId === cur?.videoId)
-    let next
-    if (shuffleRef.current) {
-      const others = q.filter(r => r.videoId !== cur?.videoId)
-      next = others[Math.floor(Math.random() * others.length)]
-    } else {
-      next = q[(idx + 1) % q.length]
+    if (q.length > 1) {
+      const idx = q.findIndex(r => r.videoId === cur?.videoId)
+      let next
+      if (shuffleRef.current) {
+        const others = q.filter(r => r.videoId !== cur?.videoId)
+        next = others[Math.floor(Math.random() * others.length)]
+      } else {
+        next = q[(idx + 1) % q.length]
+      }
+      if (next && next.videoId !== cur?.videoId) {
+        play(next)
+        return
+      }
     }
-    if (next) play(next)
+
+    // Fallback: auto-fetch related tracks when queue is empty or single-track
+    try {
+      const artistHint = (cur?.channel || '').replace(/\s*-\s*Topic$/i, '').trim()
+      const seed = artistHint && !/youtube/i.test(artistHint) ? `${artistHint} songs` : `${cur?.title || 'trending hindi'} songs`
+      const res = await fetch(`${API}/api/search?q=${encodeURIComponent(seed)}`)
+      const data = await res.json()
+      const list = (data.results || []).filter(r => r.videoId && r.videoId !== cur?.videoId)
+      if (list.length > 0) {
+        const nextQueue = cur ? [cur, ...list] : list
+        play(list[0], nextQueue)
+        return
+      }
+    } catch {}
+
+    const recentFallback = (recentlyPlayed || []).filter(r => r.videoId && r.videoId !== cur?.videoId)
+    if (recentFallback.length > 0) {
+      play(recentFallback[0], recentFallback)
+    }
   }
 
   const playPrev = () => {
