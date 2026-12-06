@@ -161,7 +161,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
           if (k.startsWith('rx_rec_')) sessionStorage.removeItem(k);
         });
       } catch {}
-      fetchPlaylists();
+      fetchPlaylists(true);
     }
   }, [refreshNonce]);
 
@@ -239,11 +239,11 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
     return () => cards.forEach(c => c.removeEventListener('mousemove', onMove));
   }, [loading, playlists]);
 
-  const fetchPlaylists = async () => {
+  const fetchPlaylists = async (forceFresh = false) => {
     try {
       setSyncing(true);
       setError('');
-      const res = await fetch(`${API}/api/playlists/all`);
+      const res = await fetch(`${API}/api/playlists/all${forceFresh ? '?fresh=1' : ''}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load playlists');
       setPlaylists(data);
