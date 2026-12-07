@@ -1040,8 +1040,10 @@ function AppInner() {
       if (shuffleRef.current) {
         const others = q.filter(r => r.videoId !== cur?.videoId)
         next = others[Math.floor(Math.random() * others.length)]
-      } else {
-        next = q[(idx + 1) % q.length]
+      } else if (idx !== -1 && idx + 1 < q.length) {
+        next = q[idx + 1]
+      } else if (repeatRef.current === 'all' && q.length > 0) {
+        next = q[0]
       }
       if (next && next.videoId !== cur?.videoId) {
         play(next)
@@ -1837,31 +1839,44 @@ function AppInner() {
                         <ListOrdered size={17} style={{ color: `rgb(${npTheme.rgb})` }} />
                         <span>Up Next</span>
                       </div>
-                      <span className="np-sleep-live">{queue.length} tracks</span>
+                      <span className="np-sleep-live">
+                        {(() => {
+                          const curIdx = queue.findIndex(x => x.videoId === activeItem?.videoId)
+                          const visibleCount = curIdx > 0 ? queue.length - curIdx : queue.length
+                          return `${visibleCount} tracks`
+                        })()}
+                      </span>
                     </div>
                     <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, scrollbarWidth: 'none' }}>
-                      {queue.length === 0 ? (
-                        <div style={{ padding: '24px 8px', textAlign: 'center', color: '#71717a', fontSize: 13 }}>
-                          Queue is empty. Play a playlist or use "Play Next".
-                        </div>
-                      ) : queue.map((qItem, idx) => {
-                        const isCur = qItem.videoId === activeItem?.videoId
-                        return (
-                          <div
-                            key={`${qItem.videoId}-${idx}`}
-                            className={`np-sleep-opt${isCur ? ' selected' : ''}`}
-                            style={{ gap: 10, padding: '8px 10px' }}
-                            onClick={() => { play(qItem); setQueueMenuOpen(false) }}
-                          >
-                            <img src={qItem.thumbnail} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.title}</div>
-                              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.channel}</div>
+                      {(() => {
+                        const curIdx = queue.findIndex(x => x.videoId === activeItem?.videoId)
+                        const visibleQueue = curIdx > 0 ? queue.slice(curIdx) : queue
+                        if (visibleQueue.length === 0) {
+                          return (
+                            <div style={{ padding: '24px 8px', textAlign: 'center', color: '#71717a', fontSize: 13 }}>
+                              Queue is empty. Play a song to start Up Next radio.
                             </div>
-                            {isCur && <span className="np-sleep-dot" />}
-                          </div>
-                        )
-                      })}
+                          )
+                        }
+                        return visibleQueue.map((qItem, idx) => {
+                          const isCur = qItem.videoId === activeItem?.videoId
+                          return (
+                            <div
+                              key={`${qItem.videoId}-${idx}`}
+                              className={`np-sleep-opt${isCur ? ' selected' : ''}`}
+                              style={{ gap: 10, padding: '8px 10px' }}
+                              onClick={() => { play(qItem); setQueueMenuOpen(false) }}
+                            >
+                              <img src={qItem.thumbnail} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.title}</div>
+                                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{qItem.channel}</div>
+                              </div>
+                              {isCur && <span className="np-sleep-dot" />}
+                            </div>
+                          )
+                        })
+                      })()}
                     </div>
                   </div>
                 </div>
