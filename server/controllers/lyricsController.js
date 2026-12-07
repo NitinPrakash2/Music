@@ -249,7 +249,8 @@ const getLyrics = async (req, res) => {
         }
       : { synced: [], plain: '', trackName: cleaned, artistName: channel || '' };
 
-    if (cacheKey) {
+    const hasLyrics = syncedLines.length > 0 || (bestMatch?.plainLyrics || '').trim().length > 0;
+    if (cacheKey && hasLyrics) {
       await sql`
         INSERT INTO lyrics_cache (video_id, data)
         VALUES (${cacheKey}, ${JSON.stringify(payload)}::jsonb)

@@ -16,29 +16,48 @@ export default function SuggestBar({
   const [open, setOpen] = useState(false)
   const suppressRef = useRef(false)
   const wrapRef = useRef(null)
+  const cacheRef = useRef(new Map())
+  const abortRef = useRef(null)
 
   useEffect(() => {
     const q = value.trim()
     if (!q || suppressRef.current) {
+      abortRef.current?.abort()
       setSuggestions([])
       setOpen(false)
       return
     }
+    const query = suggestionSuffix ? `${q} ${suggestionSuffix}` : q
+    const cacheKey = query.toLowerCase()
+    const cached = cacheRef.current.get(cacheKey)
+    if (cached && Date.now() - cached.ts < 120000) {
+      setSuggestions(cached.list)
+      setOpen(cached.list.length > 0)
+      return
+    }
     const t = setTimeout(async () => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
       try {
-        const query = suggestionSuffix ? `${q} ${suggestionSuffix}` : q
-        const res = await apiFetch(`/api/search-suggestions?q=${encodeURIComponent(query)}`)
+        const res = await apiFetch(`/api/search-suggestions?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        })
         if (!res.ok) return
         const data = await res.json()
-        if (!suppressRef.current && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
-          setSuggestions(data.suggestions.slice(0, 7))
+        const list = Array.isArray(data.suggestions) ? data.suggestions.slice(0, 7) : []
+        cacheRef.current.set(cacheKey, { list, ts: Date.now() })
+        if (!suppressRef.current && list.length > 0) {
+          setSuggestions(list)
           setOpen(true)
         } else {
           setSuggestions([])
           setOpen(false)
         }
-      } catch {}
-    }, 180)
+      } catch (err) {
+        if (err.name === 'AbortError') return
+      }
+    }, 80)
     return () => clearTimeout(t)
   }, [value, suggestionSuffix])
 

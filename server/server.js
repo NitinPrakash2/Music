@@ -7,7 +7,7 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
-const { initDB } = require('./db');
+const { initDB, cleanupCaches } = require('./db');
 
 const searchRoute = require('./routes/search');
 const streamRoute = require('./routes/stream');
@@ -167,6 +167,8 @@ const startServer = ({ port = PORT, staticDir } = {}) => {
 if (require.main === module) {
   initDB()
     .then(() => {
+      cleanupCaches();
+      setInterval(cleanupCaches, 6 * 60 * 60 * 1000).unref();
       app.use((err, req, res, _next) => {
         console.error('[UNHANDLED ERROR]', err.message);
         res.status(500).json({ error: 'Internal server error' });

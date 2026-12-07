@@ -6,7 +6,7 @@ import {
   Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music, ListOrdered
 } from 'lucide-react'
 import TrackMenu from './TrackMenu'
-import { resolveStreamUrl, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
+import { resolveStreamUrl, prewarmStreams, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
 import Home from './Home'
 import Search from './Search'
 import Playlist from './Playlist'
@@ -515,18 +515,37 @@ function AppInner() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [])
 
+  const suggestionsCacheRef = useRef(new Map())
+  const suggestAbortRef = useRef(null)
+
   useEffect(() => {
     if (suppressSuggestionsRef.current) return
-    if (searchQuery.trim().length > 0 && searchFocused) {
+    const q = searchQuery.trim()
+    if (q.length > 0 && searchFocused) {
+      const cacheKey = q.toLowerCase()
+      const cached = suggestionsCacheRef.current.get(cacheKey)
+      if (cached && Date.now() - cached.ts < 120000) {
+        setSearchSuggestions(cached.list)
+        setShowSuggestions(cached.list.length > 0)
+        if (Date.now() - cached.ts < 30000) return
+      }
+      const localMatches = recentSearches
+        .filter(item => typeof item === 'string' && item.toLowerCase().includes(cacheKey))
+        .slice(0, 4)
+      if (localMatches.length > 0) {
+        setSearchSuggestions(localMatches)
+        setShowSuggestions(true)
+      }
       const timer = setTimeout(() => {
-        if (!suppressSuggestionsRef.current) fetchSuggestions(searchQuery)
-      }, 250)
+        if (!suppressSuggestionsRef.current) fetchSuggestions(q)
+      }, 80)
       return () => clearTimeout(timer)
     } else {
+      suggestAbortRef.current?.abort()
       setSearchSuggestions([])
       setShowSuggestions(false)
     }
-  }, [searchQuery, searchFocused])
+  }, [searchQuery, searchFocused, recentSearches])
 
   const fetchLiked = async () => {
     try {
@@ -548,14 +567,22 @@ function AppInner() {
   }
 
   const fetchSuggestions = async (query) => {
+    const cacheKey = query.trim().toLowerCase()
+    suggestAbortRef.current?.abort()
+    const controller = new AbortController()
+    suggestAbortRef.current = controller
     try {
-      const res = await apiFetch(`/api/search-suggestions?q=${encodeURIComponent(query)}`)
+      const res = await apiFetch(`/api/search-suggestions?q=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+      })
       const data = await res.json()
-      if (res.ok && data.suggestions && !suppressSuggestionsRef.current) {
+      if (res.ok && Array.isArray(data.suggestions) && !suppressSuggestionsRef.current) {
+        suggestionsCacheRef.current.set(cacheKey, { list: data.suggestions, ts: Date.now() })
         setSearchSuggestions(data.suggestions)
-        setShowSuggestions(true)
+        setShowSuggestions(data.suggestions.length > 0)
       }
     } catch (err) {
+      if (err.name === 'AbortError') return
       console.error('Failed to fetch suggestions:', err)
     }
   }
@@ -787,6 +814,16 @@ function AppInner() {
       })
     } catch {}
   }
+
+  useEffect(() => {
+    if (!activeItem?.videoId || !Array.isArray(queue) || queue.length < 2) return
+    const curIdx = queue.findIndex(x => x.videoId === activeItem.videoId)
+    const upcoming = curIdx !== -1
+      ? queue.slice(curIdx + 1, curIdx + 3)
+      : queue.slice(0, 2)
+    const ids = upcoming.map(x => x?.videoId).filter(id => id && id !== activeItem.videoId)
+    if (ids.length > 0) prewarmStreams(ids)
+  }, [activeItem?.videoId, queue])
 
   const play = async (item, list = null) => {
     if (Array.isArray(list) && list.length > 1) {

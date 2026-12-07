@@ -42,4 +42,29 @@ const initDB = async () => {
   console.log('[DB] Tables ready');
 };
 
-module.exports = { sql, initDB };
+const cleanupCaches = async () => {
+  try {
+    await sql`DELETE FROM search_cache WHERE created_at < NOW() - INTERVAL '3 days'`;
+    await sql`
+      DELETE FROM search_cache
+      WHERE id NOT IN (
+        SELECT id FROM search_cache ORDER BY created_at DESC LIMIT 300
+      )
+    `;
+    await sql`
+      DELETE FROM lyrics_cache
+      WHERE created_at < NOW() - INTERVAL '30 days'
+         OR (
+           COALESCE(data->>'plain', '') = ''
+           AND jsonb_array_length(COALESCE(data->'synced', '[]'::jsonb)) = 0
+           AND created_at < NOW() - INTERVAL '1 day'
+         )
+    `;
+    await sql`DELETE FROM audio_cache WHERE created_at < NOW() - INTERVAL '3 days'`;
+    console.log('[DB] Cache cleanup complete');
+  } catch (err) {
+    console.error('[DB CLEANUP ERROR]', err.message);
+  }
+};
+
+module.exports = { sql, initDB, cleanupCaches };

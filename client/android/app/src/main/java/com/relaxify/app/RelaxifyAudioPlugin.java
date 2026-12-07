@@ -31,6 +31,8 @@ import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -42,8 +44,24 @@ import okhttp3.ResponseBody;
 @CapacitorPlugin(name = "RelaxifyAudio")
 public class RelaxifyAudioPlugin extends Plugin {
     private static final ExecutorService executor = Executors.newCachedThreadPool();
+    private static final ConcurrentHashMap<String, CachedStream> streamCache = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, CompletableFuture<CachedStream>> inFlightStreams = new ConcurrentHashMap<>();
+    private static final long STREAM_CACHE_TTL_MS = 20 * 60 * 1000L;
     private static volatile boolean initialized = false;
     private static volatile java.lang.ref.WeakReference<RelaxifyAudioPlugin> activePlugin = null;
+
+    private static class CachedStream {
+        final String url;
+        final String mimeType;
+        final long duration;
+        final long expiresAt;
+        CachedStream(String url, String mimeType, long duration, long expiresAt) {
+            this.url = url;
+            this.mimeType = mimeType;
+            this.duration = duration;
+            this.expiresAt = expiresAt;
+        }
+    }
 
     @Override
     public void load() {
@@ -119,6 +137,63 @@ public class RelaxifyAudioPlugin extends Plugin {
             .orElse(streams.get(0));
     }
 
+    private CachedStream resolveCachedStream(String videoId) throws Exception {
+        CachedStream cached = streamCache.get(videoId);
+        if (cached != null && cached.expiresAt > System.currentTimeMillis()) {
+            return cached;
+        }
+        CompletableFuture<CachedStream> future = inFlightStreams.computeIfAbsent(videoId, id ->
+            CompletableFuture.supplyAsync(() -> {
+                Exception lastErr = null;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        ensureInit();
+                        String ytUrl = "https://www.youtube.com/watch?v=" + id;
+                        StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, ytUrl);
+                        AudioStream best = pickBestAudio(info.getAudioStreams());
+                        if (best == null || best.getContent() == null) {
+                            throw new RuntimeException("No audio stream found");
+                        }
+                        String mime = best.getFormat() != null ? best.getFormat().getMimeType() : "audio/mp4";
+                        CachedStream cs = new CachedStream(
+                            best.getContent(),
+                            mime,
+                            info.getDuration(),
+                            System.currentTimeMillis() + STREAM_CACHE_TTL_MS
+                        );
+                        if (streamCache.size() > 60) streamCache.clear();
+                        streamCache.put(id, cs);
+                        return cs;
+                    } catch (Exception e) {
+                        lastErr = e;
+                    }
+                }
+                throw new RuntimeException(lastErr != null ? lastErr.getMessage() : "Extraction failed", lastErr);
+            }, executor)
+        );
+        try {
+            return future.get();
+        } finally {
+            inFlightStreams.remove(videoId, future);
+        }
+    }
+
+    @PluginMethod
+    public void prewarmStream(PluginCall call) {
+        String videoId = call.getString("videoId");
+        if (videoId == null || videoId.trim().isEmpty()) {
+            call.resolve();
+            return;
+        }
+        String id = videoId.trim();
+        executor.execute(() -> {
+            try {
+                resolveCachedStream(id);
+            } catch (Exception ignored) {}
+        });
+        call.resolve();
+    }
+
     @PluginMethod
     public void getStreamUrl(PluginCall call) {
         String videoId = call.getString("videoId");
@@ -126,20 +201,14 @@ public class RelaxifyAudioPlugin extends Plugin {
             call.reject("videoId is required");
             return;
         }
+        String id = videoId.trim();
         executor.execute(() -> {
             try {
-                ensureInit();
-                String ytUrl = "https://www.youtube.com/watch?v=" + videoId.trim();
-                StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, ytUrl);
-                AudioStream best = pickBestAudio(info.getAudioStreams());
-                if (best == null || best.getContent() == null) {
-                    call.reject("No audio stream found");
-                    return;
-                }
+                CachedStream cs = resolveCachedStream(id);
                 JSObject ret = new JSObject();
-                ret.put("url", best.getContent());
-                ret.put("mimeType", best.getFormat() != null ? best.getFormat().getMimeType() : "audio/mp4");
-                ret.put("duration", info.getDuration());
+                ret.put("url", cs.url);
+                ret.put("mimeType", cs.mimeType);
+                ret.put("duration", cs.duration);
                 call.resolve(ret);
             } catch (Exception e) {
                 call.reject("Extraction failed: " + e.getMessage(), e);

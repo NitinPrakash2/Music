@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Loader2, Play, Pause, Heart, MoreVertical, Music } from 'lucide-react';
 import TrackMenu from './TrackMenu';
 import { fmtDuration } from './format';
+import { prewarmStreams } from './nativeAudio';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -72,8 +73,11 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(null);
 
+  const searchAbortRef = useRef(null);
+
   useEffect(() => {
     if (searchQuery) search(searchQuery, refreshNonce > 0);
+    return () => searchAbortRef.current?.abort();
   }, [searchQuery, refreshNonce]);
 
   const search = async (q, forceRefresh = false) => {
@@ -84,32 +88,52 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
         const cached = sessionStorage.getItem(cacheKey);
         if (cached) {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setResults(parsed);
+          const list = Array.isArray(parsed) ? parsed : parsed?.results;
+          const isFresh = !Array.isArray(parsed) && parsed?.ts && (Date.now() - parsed.ts < 3 * 60 * 1000);
+          if (Array.isArray(list) && list.length > 0 && isFresh) {
+            setResults(list);
             setError('');
             setLoading(false);
+            prewarmStreams(list.slice(0, 2).map(x => x.videoId));
             return;
           }
         }
       } catch {}
     }
 
+    searchAbortRef.current?.abort();
+
     setLoading(true); setError('');
     for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 9000);
       try {
-        const res = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}${forceRefresh ? '&fresh=1' : ''}`);
+        const res = await fetch(
+          `${API}/api/search?q=${encodeURIComponent(q)}${forceRefresh ? '&fresh=1' : ''}`,
+          { signal: controller.signal }
+        );
+        clearTimeout(timeoutId);
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Search failed');
         const list = data.results || [];
         setResults(list);
         if (list.length > 0) {
-          try { sessionStorage.setItem(cacheKey, JSON.stringify(list)); } catch {}
+          prewarmStreams(list.slice(0, 2).map(x => x.videoId));
+          try { sessionStorage.setItem(cacheKey, JSON.stringify({ results: list, ts: Date.now() })); } catch {}
         } else {
           setError('No results found.');
         }
         setLoading(false);
         return;
       } catch (err) {
+        clearTimeout(timeoutId);
+        if (err.name === 'AbortError') {
+          if (searchAbortRef.current !== controller) return;
+          if (attempt === 0) continue;
+          setError('Search timed out. Please try again.');
+          break;
+        }
         if (attempt === 0) continue;
         setError(err.message || 'Search failed');
       }

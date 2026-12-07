@@ -6,9 +6,19 @@ const saveSearchHistory = async (req, res) => {
     if (!query?.trim()) return res.status(400).json({ error: 'Query is required' });
     const userId = req.user.id;
 
-    // Upsert: delete old entry for same query+user, insert fresh
+    // Upsert: delete old entry for same query+user, insert fresh, and cap at latest 20 per user
     await sql`DELETE FROM search_history WHERE user_id = ${userId} AND query = ${query.trim()}`;
     await sql`INSERT INTO search_history (user_id, query, searched_at) VALUES (${userId}, ${query.trim()}, NOW())`;
+    sql`
+      DELETE FROM search_history
+      WHERE user_id = ${userId}
+        AND id NOT IN (
+          SELECT id FROM search_history
+          WHERE user_id = ${userId}
+          ORDER BY searched_at DESC
+          LIMIT 20
+        )
+    `.catch(() => {});
 
     res.json({ success: true });
   } catch (err) {

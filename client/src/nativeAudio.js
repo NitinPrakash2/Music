@@ -13,6 +13,16 @@ export const resolveStreamUrl = async (videoId, apiBase = '') => {
   return `${apiBase}/api/stream?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
 };
 
+export const prewarmStreams = (videoIds = []) => {
+  if (!isNativeAndroid()) return;
+  videoIds
+    .filter(Boolean)
+    .slice(0, 2)
+    .forEach((videoId) => {
+      RelaxifyAudio.prewarmStream({ videoId }).catch(() => {});
+    });
+};
+
 export const triggerTrackDownload = async (item, apiBase = '') => {
   if (isNativeAndroid()) {
     return RelaxifyAudio.downloadAudio({

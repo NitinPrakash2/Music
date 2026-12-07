@@ -1,6 +1,6 @@
 {
-  "minApkVersionCode": 7,
-  "latestApkVersion": "1.3.3",
+  "minApkVersionCode": 8,
+  "latestApkVersion": "1.3.4",
   "apkUrl": "https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk",
   "message": "New update available. Kindly install the updated APK."
 }

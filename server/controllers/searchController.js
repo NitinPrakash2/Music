@@ -37,6 +37,7 @@ const searchController = async (req, res) => {
             const cached = await sql`
               SELECT results FROM search_cache
               WHERE query = ${cacheKey}
+                AND created_at > NOW() - INTERVAL '1 day'
               LIMIT 1
             `;
             if (cached.length > 0 && Array.isArray(cached[0].results) && cached[0].results.length > 0) {
