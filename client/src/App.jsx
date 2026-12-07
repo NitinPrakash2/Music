@@ -790,10 +790,17 @@ function AppInner() {
     })
   }
 
+  const relatedFetchingRef = useRef(null)
+
   const fillRelatedQueue = async (item, replaceAfterCur = false) => {
     if (!item?.videoId) return
+    const curQueue = queueRef.current
+    const seed = (!replaceAfterCur && curQueue.length > 1) ? curQueue[curQueue.length - 1] : item
+    const fetchKey = `${item.videoId}:${seed.videoId}:${replaceAfterCur}`
+    if (relatedFetchingRef.current === fetchKey) return
+    relatedFetchingRef.current = fetchKey
     try {
-      const url = `${API}/api/related?videoId=${encodeURIComponent(item.videoId)}&title=${encodeURIComponent(item.title || '')}&channel=${encodeURIComponent(item.channel || '')}`
+      const url = `${API}/api/related?videoId=${encodeURIComponent(seed.videoId)}&title=${encodeURIComponent(seed.title || '')}&channel=${encodeURIComponent(seed.channel || '')}`
       const res = await fetch(url)
       if (!res.ok) return
       const data = await res.json()
@@ -803,16 +810,20 @@ function AppInner() {
       if (activeItemRef.current?.videoId !== item.videoId) return
       setQueue(prev => {
         const curIdx = prev.findIndex(x => x.videoId === item.videoId)
+        const trimmedPrev = curIdx > 10 ? prev.slice(curIdx - 10) : prev
+        const trimmedCurIdx = trimmedPrev.findIndex(x => x.videoId === item.videoId)
         const base = replaceAfterCur
-          ? (curIdx !== -1 ? prev.slice(0, curIdx + 1) : [item])
-          : (prev.length ? prev : [item])
+          ? (trimmedCurIdx !== -1 ? trimmedPrev.slice(0, trimmedCurIdx + 1) : [item])
+          : (trimmedPrev.length ? trimmedPrev : [item])
         const seen = new Set(base.map(x => x.videoId))
         const extras = related.filter(x => x.videoId && !seen.has(x.videoId))
-        const next = [...base, ...extras].slice(0, 30)
+        const next = [...base, ...extras].slice(0, 60)
         queueRef.current = next
         return next
       })
-    } catch {}
+    } catch {} finally {
+      if (relatedFetchingRef.current === fetchKey) relatedFetchingRef.current = null
+    }
   }
 
   useEffect(() => {
@@ -823,6 +834,10 @@ function AppInner() {
       : queue.slice(0, 2)
     const ids = upcoming.map(x => x?.videoId).filter(id => id && id !== activeItem.videoId)
     if (ids.length > 0) prewarmStreams(ids)
+    // Keep Up Next infinitely stocked (N-number) as user skips/plays forward
+    if (curIdx !== -1 && queue.length - 1 - curIdx <= 5) {
+      fillRelatedQueue(activeItem, false)
+    }
   }, [activeItem?.videoId, queue])
 
   const play = async (item, list = null) => {
@@ -830,7 +845,7 @@ function AppInner() {
       queueRef.current = list
       setQueue(list)
       const idx = list.findIndex(x => x.videoId === item?.videoId)
-      if (idx >= list.length - 2) fillRelatedQueue(item, false)
+      if (idx === -1 || list.length - 1 - idx <= 5) fillRelatedQueue(item, false)
     } else if (item?.videoId) {
       const curList = queueRef.current
       const inCurrent = curList.some(x => x.videoId === item.videoId)
@@ -840,7 +855,7 @@ function AppInner() {
         fillRelatedQueue(item, true)
       } else {
         const idx = curList.findIndex(x => x.videoId === item.videoId)
-        if (idx >= curList.length - 2) fillRelatedQueue(item, false)
+        if (curList.length - 1 - idx <= 5) fillRelatedQueue(item, false)
       }
     }
     if (item?.videoId) {

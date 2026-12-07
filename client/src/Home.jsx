@@ -20,7 +20,7 @@ function TrackCard({ item, list, activeItem, isPlaying, downloading, liked, onPl
       className={`track-card${isActive ? ' active' : ''}${isActive && downloading ? ' loading' : ''}`}>
 
       {/* Thumbnail */}
-      <div className="track-thumb" onClick={() => onPlayTrack(item, list)}>
+      <div className="track-thumb" onClick={() => onPlayTrack(item)}>
         <img src={item.thumbnail} alt={item.title} />
         <div className="track-overlay">
           <div className="play-icon">
@@ -291,7 +291,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
       <div
         key={`${keyPrefix}-${item.videoId}`}
         className={`side-track-row${isRowActive ? ' active' : ''}`}
-        onClick={() => onPlayTrack(item, list)}
+        onClick={() => onPlayTrack(item)}
       >
         <div className="side-track-thumb">
           <img src={item.thumbnail} alt={item.title} />
@@ -334,7 +334,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
                 className="hero-slideshow"
                 onMouseEnter={() => setHeroPaused(true)}
                 onMouseLeave={() => setHeroPaused(false)}
-                onClick={() => onPlayTrack(currentSlide, heroSlides)}
+                onClick={() => onPlayTrack(currentSlide)}
               >
                 <div className="hero-slide-scrim" />
 
@@ -349,7 +349,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
                     <div className="hero-slide-actions" onClick={e => e.stopPropagation()}>
                       <button
                         className="hero-play-btn"
-                        onClick={() => onPlayTrack(currentSlide, heroSlides)}
+                        onClick={() => onPlayTrack(currentSlide)}
                       >
                         {isSlideActive && downloading
                           ? <><Loader2 size={15} className="spin" /><span>Loading...</span></>
