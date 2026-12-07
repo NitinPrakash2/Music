@@ -110,7 +110,7 @@ app.get('/api/related', async (req, res) => {
     const title = String(req.query.title || '').trim();
     const channel = String(req.query.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
     const fallbackQuery = channel && !/youtube/i.test(channel) ? `${channel} songs` : title ? `${title} songs` : '';
-    const results = await fetchRelatedTracks(videoId, fallbackQuery);
+    const results = await fetchRelatedTracks(videoId, fallbackQuery, title);
     return res.json({ results });
   } catch (err) {
     return res.status(500).json({ error: err.message, results: [] });

@@ -276,7 +276,36 @@ const fetchVideoDurations = async (ids = []) => {
 const relatedCache = new Map();
 const RELATED_CACHE_TTL_MS = 60 * 60 * 1000;
 
-const fetchRelatedTracks = async (videoId, fallbackQuery = '') => {
+const normalizeSongCore = (title = '') => {
+  let s = String(title || '')
+    .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .toLowerCase();
+  // Take primary segment before | or //
+  s = s.split(/\s*[|｜/]{1,2}\s*/)[0];
+  // Remove parenthetical/bracket tags
+  s = s.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, ' ');
+  // Remove common YouTube music upload suffixes
+  s = s.replace(/\b(official|video|audio|lyrical|lyrics|lyric|full|song|songs|music|hd|4k|8k|uhd|mv|slowed|reverb|lofi|lo-fi|remix|mashup|jukebox|version|bonus|track|cover|unplugged|live|session|original|soundtrack|ost|theme|ft|feat|featuring|x)\b/g, ' ');
+  s = s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s;
+};
+
+const isSameSongTitle = (a = '', b = '') => {
+  const na = normalizeSongCore(a);
+  const nb = normalizeSongCore(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.length >= 5 && nb.length >= 5 && (na.includes(nb) || nb.includes(na))) return true;
+  const wa = new Set(na.split(' ').filter((w) => w.length > 2));
+  const wb = new Set(nb.split(' ').filter((w) => w.length > 2));
+  if (wa.size === 0 || wb.size === 0) return false;
+  let common = 0;
+  for (const w of wa) if (wb.has(w)) common++;
+  const minSize = Math.min(wa.size, wb.size);
+  return minSize >= 2 && common / minSize >= 0.8;
+};
+
+const fetchRelatedTracks = async (videoId, fallbackQuery = '', seedTitle = '') => {
   if (!videoId) return [];
   const cached = relatedCache.get(videoId);
   if (cached && cached.expiresAt > Date.now()) return cached.results;
@@ -306,7 +335,8 @@ const fetchRelatedTracks = async (videoId, fallbackQuery = '') => {
       }
     );
     const pl = res.data?.contents?.twoColumnWatchNextResults?.playlist?.playlist?.contents || [];
-    results = pl
+    const seenTitles = seedTitle ? [seedTitle] : [];
+    const raw = pl
       .map((x) => x?.playlistPanelVideoRenderer)
       .filter((v) => v?.videoId && v.videoId !== videoId)
       .map((v) => {
@@ -317,8 +347,14 @@ const fetchRelatedTracks = async (videoId, fallbackQuery = '') => {
         const thumbnail = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
         return { videoId: v.videoId, title, channel, duration, thumbnail };
       })
-      .filter((v) => isMusicCandidate(v.title, v.duration))
-      .slice(0, 15);
+      .filter((v) => isMusicCandidate(v.title, v.duration));
+
+    for (const v of raw) {
+      if (seenTitles.some((t) => isSameSongTitle(t, v.title))) continue;
+      seenTitles.push(v.title);
+      results.push(v);
+      if (results.length >= 15) break;
+    }
   } catch (err) {
     console.warn('[RELATED RD ERROR]', err.message);
   }
@@ -326,7 +362,13 @@ const fetchRelatedTracks = async (videoId, fallbackQuery = '') => {
   if (results.length === 0 && fallbackQuery) {
     try {
       const searched = await youtubeSearch(fallbackQuery, { maxResults: 12, videoCategoryId: '10' });
-      results = searched.filter((v) => v.videoId !== videoId);
+      const seenTitles = seedTitle ? [seedTitle] : [];
+      for (const v of searched) {
+        if (v.videoId === videoId) continue;
+        if (seenTitles.some((t) => isSameSongTitle(t, v.title))) continue;
+        seenTitles.push(v.title);
+        results.push(v);
+      }
     } catch {}
   }
 
