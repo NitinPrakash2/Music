@@ -273,4 +273,71 @@ const fetchVideoDurations = async (ids = []) => {
   return result;
 };
 
-module.exports = { youtubeSearch, fetchVideoDurations };
+const relatedCache = new Map();
+const RELATED_CACHE_TTL_MS = 60 * 60 * 1000;
+
+const fetchRelatedTracks = async (videoId, fallbackQuery = '') => {
+  if (!videoId) return [];
+  const cached = relatedCache.get(videoId);
+  if (cached && cached.expiresAt > Date.now()) return cached.results;
+
+  let results = [];
+  try {
+    const res = await axios.post(
+      'https://www.youtube.com/youtubei/v1/next',
+      {
+        context: {
+          client: {
+            clientName: 'WEB',
+            clientVersion: '2.20241126.01.00',
+            hl: 'en',
+            gl: 'US',
+          },
+        },
+        videoId,
+        playlistId: `RD${videoId}`,
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        },
+        timeout: 6000,
+      }
+    );
+    const pl = res.data?.contents?.twoColumnWatchNextResults?.playlist?.playlist?.contents || [];
+    results = pl
+      .map((x) => x?.playlistPanelVideoRenderer)
+      .filter((v) => v?.videoId && v.videoId !== videoId)
+      .map((v) => {
+        const title = v.title?.simpleText || v.title?.runs?.map((r) => r.text).join('') || '';
+        const channel = v.longBylineText?.runs?.[0]?.text || v.shortBylineText?.runs?.[0]?.text || 'YouTube';
+        const duration = parseLengthText(v.lengthText?.simpleText || '');
+        const thumbs = v.thumbnail?.thumbnails || [];
+        const thumbnail = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
+        return { videoId: v.videoId, title, channel, duration, thumbnail };
+      })
+      .filter((v) => isMusicCandidate(v.title, v.duration))
+      .slice(0, 15);
+  } catch (err) {
+    console.warn('[RELATED RD ERROR]', err.message);
+  }
+
+  if (results.length === 0 && fallbackQuery) {
+    try {
+      const searched = await youtubeSearch(fallbackQuery, { maxResults: 12, videoCategoryId: '10' });
+      results = searched.filter((v) => v.videoId !== videoId);
+    } catch {}
+  }
+
+  if (results.length > 0) {
+    if (relatedCache.size >= 200) {
+      const oldest = relatedCache.keys().next().value;
+      relatedCache.delete(oldest);
+    }
+    relatedCache.set(videoId, { results, expiresAt: Date.now() + RELATED_CACHE_TTL_MS });
+  }
+  return results;
+};
+
+module.exports = { youtubeSearch, fetchVideoDurations, fetchRelatedTracks };

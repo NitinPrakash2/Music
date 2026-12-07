@@ -14,7 +14,7 @@ function SearchCard({ item, list, activeItem, isPlaying, downloading, liked, onP
   return (
     <div style={{ position: 'relative' }}
       className={`track-card${isActive ? ' active' : ''}${isActive && downloading ? ' loading' : ''}`}
-      onClick={() => onPlayTrack(item, list)}>
+      onClick={() => onPlayTrack(item)}>
       <div className="track-thumb">
         <img src={item.thumbnail} alt={item.title} />
         <div className="track-overlay">

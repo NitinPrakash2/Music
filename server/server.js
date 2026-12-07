@@ -19,7 +19,7 @@ const authRoute = require('./routes/auth');
 const likedRoute = require('./routes/liked');
 const userPlaylistsRoute = require('./routes/userPlaylists');
 const recommendationsRoute = require('./routes/recommendations');
-const { fetchVideoDurations } = require('./utils/youtubeSearch');
+const { fetchVideoDurations, fetchRelatedTracks } = require('./utils/youtubeSearch');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -100,6 +100,20 @@ app.get('/api/durations', async (req, res) => {
     return res.json({ durations });
   } catch (err) {
     return res.status(500).json({ error: err.message, durations: {} });
+  }
+});
+
+app.get('/api/related', async (req, res) => {
+  try {
+    const videoId = String(req.query.videoId || '').trim();
+    if (!videoId) return res.status(400).json({ error: 'videoId is required', results: [] });
+    const title = String(req.query.title || '').trim();
+    const channel = String(req.query.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
+    const fallbackQuery = channel && !/youtube/i.test(channel) ? `${channel} songs` : title ? `${title} songs` : '';
+    const results = await fetchRelatedTracks(videoId, fallbackQuery);
+    return res.json({ results });
+  } catch (err) {
+    return res.status(500).json({ error: err.message, results: [] });
   }
 });
 

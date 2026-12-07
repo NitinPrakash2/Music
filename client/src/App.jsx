@@ -763,13 +763,48 @@ function AppInner() {
     })
   }
 
+  const fillRelatedQueue = async (item, replaceAfterCur = false) => {
+    if (!item?.videoId) return
+    try {
+      const url = `${API}/api/related?videoId=${encodeURIComponent(item.videoId)}&title=${encodeURIComponent(item.title || '')}&channel=${encodeURIComponent(item.channel || '')}`
+      const res = await fetch(url)
+      if (!res.ok) return
+      const data = await res.json()
+      const related = data.results || []
+      if (!related.length) return
+      // Only update if user is still on the same song
+      if (activeItemRef.current?.videoId !== item.videoId) return
+      setQueue(prev => {
+        const curIdx = prev.findIndex(x => x.videoId === item.videoId)
+        const base = replaceAfterCur
+          ? (curIdx !== -1 ? prev.slice(0, curIdx + 1) : [item])
+          : (prev.length ? prev : [item])
+        const seen = new Set(base.map(x => x.videoId))
+        const extras = related.filter(x => x.videoId && !seen.has(x.videoId))
+        const next = [...base, ...extras].slice(0, 30)
+        queueRef.current = next
+        return next
+      })
+    } catch {}
+  }
+
   const play = async (item, list = null) => {
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list) && list.length > 1) {
       queueRef.current = list
       setQueue(list)
-    } else if (!queueRef.current.length && item?.videoId) {
-      queueRef.current = [item]
-      setQueue([item])
+      const idx = list.findIndex(x => x.videoId === item?.videoId)
+      if (idx >= list.length - 2) fillRelatedQueue(item, false)
+    } else if (item?.videoId) {
+      const curList = queueRef.current
+      const inCurrent = curList.some(x => x.videoId === item.videoId)
+      if (!inCurrent || curList.length <= 1) {
+        queueRef.current = [item]
+        setQueue([item])
+        fillRelatedQueue(item, true)
+      } else {
+        const idx = curList.findIndex(x => x.videoId === item.videoId)
+        if (idx >= curList.length - 2) fillRelatedQueue(item, false)
+      }
     }
     if (item?.videoId) {
       playedHistoryRef.current.add(item.videoId)
@@ -962,11 +997,10 @@ function AppInner() {
       }
     }
 
-    // Fallback: auto-fetch related tracks when queue is empty or single-track
+    // Fallback: auto-fetch real-time related tracks when queue is empty or single-track
     try {
-      const artistHint = (cur?.channel || '').replace(/\s*-\s*Topic$/i, '').trim()
-      const seed = artistHint && !/youtube/i.test(artistHint) ? `${artistHint} songs` : `${cur?.title || 'trending hindi'} songs`
-      const res = await fetch(`${API}/api/search?q=${encodeURIComponent(seed)}`)
+      const url = `${API}/api/related?videoId=${encodeURIComponent(cur?.videoId || '')}&title=${encodeURIComponent(cur?.title || '')}&channel=${encodeURIComponent(cur?.channel || '')}`
+      const res = await fetch(url)
       const data = await res.json()
       const list = (data.results || []).filter(r => r.videoId && r.videoId !== cur?.videoId)
       if (list.length > 0) {
