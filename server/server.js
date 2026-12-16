@@ -7,6 +7,8 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const swaggerUi = require('swagger-ui-express');
+const swaggerSpec = require('./swagger');
 const { initDB, cleanupCaches } = require('./db');
 
 const searchRoute = require('./routes/search');
@@ -32,6 +34,8 @@ app.use(cors({
       'https://localhost',
       'http://localhost',
       'capacitor://localhost',
+      'https://editor.swagger.io',
+      'https://app.swaggerhub.com',
     ].filter(Boolean)
     if (
       !origin ||
@@ -79,6 +83,12 @@ app.use('/api', (req, res, next) => {
   } catch {}
   next();
 });
+
+app.get('/api-docs.json', (_, res) => res.json(swaggerSpec));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+  explorer: true,
+  customSiteTitle: 'Relaxify API Docs',
+}));
 
 app.use('/api/search', searchRoute);
 app.use('/api/stream', streamRoute);
