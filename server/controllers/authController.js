@@ -92,4 +92,17 @@ const deleteAccount = async (req, res) => {
   }
 };
 
-module.exports = { signup, login, me, updateAccount, deleteAccount };
+const listUsers = async (_req, res) => {
+  try {
+    const users = await sql`
+      SELECT id, name, email, created_at
+      FROM users
+      ORDER BY created_at DESC
+    `;
+    res.json({ totalUsers: users.length, users });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = { signup, login, me, updateAccount, deleteAccount, listUsers };

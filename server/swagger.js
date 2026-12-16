@@ -128,6 +128,17 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/auth/users': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Get total account count and list of registered users',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Returns { totalUsers, users }' },
+          401: { description: 'Unauthorized' },
+        },
+      },
+    },
     '/api/auth/update': {
       put: {
         tags: ['Auth'],
