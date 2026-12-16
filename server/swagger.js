@@ -164,6 +164,35 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/auth/reset-password': {
+      put: {
+        tags: ['Auth'],
+        summary: 'Reset a user password (and optional name) by email',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'newPassword'],
+                properties: {
+                  email: { type: 'string', format: 'email', example: 'user@example.com' },
+                  newPassword: { type: 'string', example: 'newpass123' },
+                  name: { type: 'string', description: 'Optional updated display name' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Password updated successfully' },
+          400: { description: 'Validation error' },
+          401: { description: 'Unauthorized' },
+          404: { description: 'User not found' },
+        },
+      },
+    },
     '/api/auth/delete': {
       delete: {
         tags: ['Auth'],

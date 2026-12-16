@@ -105,4 +105,27 @@ const listUsers = async (_req, res) => {
   }
 };
 
-module.exports = { signup, login, me, updateAccount, deleteAccount, listUsers };
+const adminResetPassword = async (req, res) => {
+  const { email, newPassword, name } = req.body;
+  if (!email?.trim()) return res.status(400).json({ error: 'Email is required' });
+  if (!newPassword || newPassword.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters' });
+  }
+  try {
+    const [user] = await sql`SELECT id, name, email FROM users WHERE LOWER(email) = LOWER(${email.trim()})`;
+    if (!user) return res.status(404).json({ error: 'User not found with this email' });
+    const hashed = await bcrypt.hash(newPassword, 10);
+    const updatedName = name?.trim() || user.name;
+    const [updated] = await sql`
+      UPDATE users
+      SET password = ${hashed}, name = ${updatedName}
+      WHERE id = ${user.id}
+      RETURNING id, name, email
+    `;
+    res.json({ success: true, user: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = { signup, login, me, updateAccount, deleteAccount, listUsers, adminResetPassword };
