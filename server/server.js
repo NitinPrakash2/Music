@@ -36,6 +36,7 @@ app.use(cors({
       'capacitor://localhost',
       'https://editor.swagger.io',
       'https://app.swaggerhub.com',
+      'https://petstore.swagger.io',
     ].filter(Boolean)
     if (
       !origin ||
