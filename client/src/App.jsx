@@ -790,6 +790,29 @@ function AppInner() {
     })
   }
 
+  const normalizeSongCore = (title = '') => String(title || '')
+    .replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
+    .toLowerCase()
+    .split(/\s*[|｜/]{1,2}\s*/)[0]
+    .replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, ' ')
+    .replace(/\b(official|video|audio|lyrical|lyrics|lyric|full|song|songs|music|hd|4k|8k|uhd|mv|slowed|reverb|lofi|lo-fi|remix|mashup|jukebox|version|bonus|track|cover|unplugged|live|session|original|soundtrack|ost|theme|ft|feat|featuring|x|mix|reprise|acoustic|chill|beats|ringtone|status|whatsapp|sped|up|bass|boosted|extended|edit|prod|from|movie|album|teaser|promo|trailer|jhankar|dj|8d|3d|karaoke|instrumental)\b/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim()
+
+  const isSameSongTitle = (a = '', b = '') => {
+    const na = normalizeSongCore(a)
+    const nb = normalizeSongCore(b)
+    if (!na || !nb) return false
+    if (na === nb) return true
+    if (na.length >= 5 && nb.length >= 5 && (na.includes(nb) || nb.includes(na))) return true
+    const wa = new Set(na.split(' ').filter(w => w.length > 2))
+    const wb = new Set(nb.split(' ').filter(w => w.length > 2))
+    if (!wa.size || !wb.size) return false
+    let common = 0
+    for (const w of wa) if (wb.has(w)) common++
+    const minSize = Math.min(wa.size, wb.size)
+    return minSize >= 2 && common / minSize >= 0.75
+  }
+
   const relatedFetchingRef = useRef(null)
 
   const fillRelatedQueue = async (item, replaceAfterCur = false) => {
@@ -815,8 +838,16 @@ function AppInner() {
         const base = replaceAfterCur
           ? (trimmedCurIdx !== -1 ? trimmedPrev.slice(0, trimmedCurIdx + 1) : [item])
           : (trimmedPrev.length ? trimmedPrev : [item])
-        const seen = new Set(base.map(x => x.videoId))
-        const extras = related.filter(x => x.videoId && !seen.has(x.videoId))
+        const seen = new Set([...base.map(x => x.videoId), ...playedHistoryRef.current])
+        const seenTitles = base.map(x => x.title).filter(Boolean)
+        const extras = []
+        for (const x of related) {
+          if (!x?.videoId || seen.has(x.videoId)) continue
+          if (x.title && seenTitles.some(t => isSameSongTitle(t, x.title))) continue
+          seen.add(x.videoId)
+          if (x.title) seenTitles.push(x.title)
+          extras.push(x)
+        }
         const next = [...base, ...extras].slice(0, 60)
         queueRef.current = next
         return next
@@ -957,14 +988,17 @@ function AppInner() {
     }
   }
 
-  const recoverStream = async (cur, resumeAt = 0) => {
+  const recoverStream = async (cur, resumeAt = 0, attempt = 1) => {
     const audio = audioRef.current
     if (!cur?.videoId || !audio) return false
     try {
       setStreamError('')
       setBuffering(true)
       pendingResumeTimeRef.current = resumeAt
-      const freshUrl = await resolveStreamUrl(cur.videoId, API)
+      const freshUrl = await resolveStreamUrl(cur.videoId, API, {
+        forceRefresh: true,
+        useProxyFallback: attempt >= 2,
+      })
       audio.src = freshUrl
       audio.preload = 'auto'
       audio.load()
@@ -1552,7 +1586,12 @@ function AppInner() {
         onPause={() => setIsPlaying(false)}
         onWaiting={() => setBuffering(true)}
         onCanPlay={() => setBuffering(false)}
-        onPlaying={() => setBuffering(false)}
+        onPlaying={() => {
+          setBuffering(false)
+          if (activeItemRef.current?.videoId) {
+            streamRetryRef.current = { videoId: activeItemRef.current.videoId, count: 0 }
+          }
+        }}
         onError={async e => {
           const cur = activeItemRef.current
           const resumeAt = audioRef.current?.currentTime || 0
@@ -1561,7 +1600,7 @@ function AppInner() {
             const nextCount = tracker.videoId === cur.videoId ? tracker.count + 1 : 1
             if (nextCount <= 2) {
               streamRetryRef.current = { videoId: cur.videoId, count: nextCount }
-              const ok = await recoverStream(cur, resumeAt)
+              const ok = await recoverStream(cur, resumeAt, nextCount)
               if (ok) return
             }
           }

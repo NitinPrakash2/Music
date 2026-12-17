@@ -25,7 +25,10 @@ import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 import org.schabi.newpipe.extractor.stream.AudioStream;
+import org.schabi.newpipe.extractor.stream.DeliveryMethod;
+import org.schabi.newpipe.extractor.stream.Stream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
+import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.io.IOException;
 import java.util.Comparator;
@@ -127,20 +130,62 @@ public class RelaxifyAudioPlugin extends Plugin {
         initialized = true;
     }
 
-    private AudioStream pickBestAudio(List<AudioStream> streams) {
-        if (streams == null || streams.isEmpty()) return null;
-        return streams.stream()
-            .filter(s -> s.getContent() != null && !s.getContent().isEmpty())
-            .max(Comparator
-                .comparingInt((AudioStream s) -> (s.getFormat() != null && "m4a".equalsIgnoreCase(s.getFormat().getSuffix())) ? 1 : 0)
-                .thenComparingInt(AudioStream::getAverageBitrate))
-            .orElse(streams.get(0));
+    private Stream pickBestPlayableStream(StreamInfo info, boolean preferFallback) {
+        List<AudioStream> audioStreams = info.getAudioStreams();
+        if (audioStreams != null && !audioStreams.isEmpty()) {
+            List<AudioStream> progressive = audioStreams.stream()
+                .filter(s -> s.getContent() != null && !s.getContent().isEmpty()
+                    && s.isUrl()
+                    && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
+                .toList();
+
+            if (!progressive.isEmpty()) {
+                if (preferFallback) {
+                    AudioStream nonM4a = progressive.stream()
+                        .filter(s -> s.getFormat() == null || !"m4a".equalsIgnoreCase(s.getFormat().getSuffix()))
+                        .max(Comparator.comparingInt(AudioStream::getAverageBitrate))
+                        .orElse(null);
+                    if (nonM4a != null) return nonM4a;
+                }
+                return progressive.stream()
+                    .max(Comparator
+                        .comparingInt((AudioStream s) -> (s.getFormat() != null && "m4a".equalsIgnoreCase(s.getFormat().getSuffix())) ? 1 : 0)
+                        .thenComparingInt(AudioStream::getAverageBitrate))
+                    .orElse(progressive.get(0));
+            }
+        }
+
+        // Fallback to muxed progressive MP4 stream (e.g. itag 18) when audio-only streams are DASH-only or fail
+        List<VideoStream> videoStreams = info.getVideoStreams();
+        if (videoStreams != null && !videoStreams.isEmpty()) {
+            VideoStream muxed = videoStreams.stream()
+                .filter(s -> !s.isVideoOnly()
+                    && s.getContent() != null && !s.getContent().isEmpty()
+                    && s.isUrl()
+                    && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
+                .min(Comparator.comparingInt(VideoStream::getBitrate))
+                .orElse(null);
+            if (muxed != null) return muxed;
+        }
+
+        // Last resort: any audio stream with a URL
+        if (audioStreams != null && !audioStreams.isEmpty()) {
+            return audioStreams.stream()
+                .filter(s -> s.getContent() != null && !s.getContent().isEmpty())
+                .findFirst()
+                .orElse(null);
+        }
+        return null;
     }
 
-    private CachedStream resolveCachedStream(String videoId) throws Exception {
-        CachedStream cached = streamCache.get(videoId);
-        if (cached != null && cached.expiresAt > System.currentTimeMillis()) {
-            return cached;
+    private CachedStream resolveCachedStream(String videoId, boolean forceRefresh) throws Exception {
+        if (forceRefresh) {
+            streamCache.remove(videoId);
+        } else {
+            CachedStream cached = streamCache.get(videoId);
+            if (cached != null && cached.expiresAt > System.currentTimeMillis()) {
+                return cached;
+            }
         }
         CompletableFuture<CachedStream> future = inFlightStreams.computeIfAbsent(videoId, id ->
             CompletableFuture.supplyAsync(() -> {
@@ -150,9 +195,9 @@ public class RelaxifyAudioPlugin extends Plugin {
                         ensureInit();
                         String ytUrl = "https://www.youtube.com/watch?v=" + id;
                         StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, ytUrl);
-                        AudioStream best = pickBestAudio(info.getAudioStreams());
+                        Stream best = pickBestPlayableStream(info, forceRefresh || attempt > 0);
                         if (best == null || best.getContent() == null) {
-                            throw new RuntimeException("No audio stream found");
+                            throw new RuntimeException("No playable audio stream found");
                         }
                         String mime = best.getFormat() != null ? best.getFormat().getMimeType() : "audio/mp4";
                         CachedStream cs = new CachedStream(
@@ -188,7 +233,7 @@ public class RelaxifyAudioPlugin extends Plugin {
         String id = videoId.trim();
         executor.execute(() -> {
             try {
-                resolveCachedStream(id);
+                resolveCachedStream(id, false);
             } catch (Exception ignored) {}
         });
         call.resolve();
@@ -202,9 +247,10 @@ public class RelaxifyAudioPlugin extends Plugin {
             return;
         }
         String id = videoId.trim();
+        boolean forceRefresh = Boolean.TRUE.equals(call.getBoolean("forceRefresh", false));
         executor.execute(() -> {
             try {
-                CachedStream cs = resolveCachedStream(id);
+                CachedStream cs = resolveCachedStream(id, forceRefresh);
                 JSObject ret = new JSObject();
                 ret.put("url", cs.url);
                 ret.put("mimeType", cs.mimeType);
@@ -229,7 +275,7 @@ public class RelaxifyAudioPlugin extends Plugin {
                 ensureInit();
                 String ytUrl = "https://www.youtube.com/watch?v=" + videoId.trim();
                 StreamInfo info = StreamInfo.getInfo(ServiceList.YouTube, ytUrl);
-                AudioStream best = pickBestAudio(info.getAudioStreams());
+                Stream best = pickBestPlayableStream(info, false);
                 if (best == null || best.getContent() == null) {
                     call.reject("No audio stream found");
                     return;

@@ -5,9 +5,9 @@ const RelaxifyAudio = registerPlugin('RelaxifyAudio');
 export const isNativeAndroid = () =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
-export const resolveStreamUrl = async (videoId, apiBase = '') => {
-  if (isNativeAndroid()) {
-    const res = await RelaxifyAudio.getStreamUrl({ videoId });
+export const resolveStreamUrl = async (videoId, apiBase = '', { forceRefresh = false, useProxyFallback = false } = {}) => {
+  if (isNativeAndroid() && !useProxyFallback) {
+    const res = await RelaxifyAudio.getStreamUrl({ videoId, forceRefresh });
     return res.url;
   }
   return `${apiBase}/api/stream?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
