@@ -331,6 +331,7 @@ public class RelaxifyAudioPlugin extends Plugin {
 
             String[] parts = requestLine.split(" ");
             if (parts.length < 2) return;
+            String method = parts[0].toUpperCase();
             String path = parts[1];
             String videoId = null;
             int qIdx = path.indexOf('?');
@@ -344,14 +345,40 @@ public class RelaxifyAudioPlugin extends Plugin {
             }
 
             OutputStream out = sock.getOutputStream();
+            if ("OPTIONS".equals(method)) {
+                out.write("HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Range\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                return;
+            }
             if (videoId == null || videoId.isEmpty()) {
                 out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 out.flush();
                 return;
             }
 
+            long reqStart = 0;
+            long reqEnd = -1;
+            boolean hasRange = (rangeHeader != null && rangeHeader.toLowerCase().startsWith("bytes="));
+            if (hasRange) {
+                String spec = rangeHeader.substring(6).split(",")[0].trim();
+                int dash = spec.indexOf('-');
+                if (dash >= 0) {
+                    String s1 = spec.substring(0, dash).trim();
+                    String s2 = spec.substring(dash + 1).trim();
+                    if (!s1.isEmpty()) reqStart = Long.parseLong(s1);
+                    if (!s2.isEmpty()) reqEnd = Long.parseLong(s2);
+                }
+            }
+
+            final long CHUNK_SIZE = 524288L; // 512KB chunks (IOS googlevideo requires bounded Range requests)
+            long firstChunkEnd = (reqEnd >= reqStart) ? Math.min(reqEnd, reqStart + CHUNK_SIZE - 1) : (reqStart + CHUNK_SIZE - 1);
+
+            CachedStream cs = null;
+            long totalSize = -1;
+            String contentType = "audio/mp4";
+            byte[] firstChunkBytes = null;
+
             for (int retry = 0; retry < 2; retry++) {
-                CachedStream cs;
                 try {
                     cs = resolveCachedStream(videoId, retry > 0);
                 } catch (Exception e) {
@@ -360,14 +387,13 @@ public class RelaxifyAudioPlugin extends Plugin {
                     return;
                 }
 
-                okhttp3.Request.Builder reqB = new okhttp3.Request.Builder()
+                okhttp3.Request firstReq = new okhttp3.Request.Builder()
                     .url(cs.url)
-                    .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)");
-                if (rangeHeader != null && !rangeHeader.isEmpty()) {
-                    reqB.header("Range", rangeHeader);
-                }
+                    .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
+                    .header("Range", "bytes=" + reqStart + "-" + firstChunkEnd)
+                    .build();
 
-                try (okhttp3.Response resp = innertubeClient.newCall(reqB.build()).execute()) {
+                try (okhttp3.Response resp = innertubeClient.newCall(firstReq).execute()) {
                     if ((resp.code() == 403 || resp.code() == 410) && retry == 0) {
                         streamCache.remove(videoId);
                         continue;
@@ -377,29 +403,70 @@ public class RelaxifyAudioPlugin extends Plugin {
                         out.flush();
                         return;
                     }
-
-                    StringBuilder hdr = new StringBuilder();
-                    hdr.append("HTTP/1.1 ").append(resp.code()).append(resp.code() == 206 ? " Partial Content" : " OK").append("\r\n");
-                    String ct = resp.header("Content-Type", cs.mimeType != null ? cs.mimeType : "audio/mp4");
-                    hdr.append("Content-Type: ").append(ct).append("\r\n");
-                    String cl = resp.header("Content-Length");
-                    if (cl != null) hdr.append("Content-Length: ").append(cl).append("\r\n");
+                    contentType = resp.header("Content-Type", cs.mimeType != null ? cs.mimeType : "audio/mp4");
                     String cr = resp.header("Content-Range");
-                    if (cr != null) hdr.append("Content-Range: ").append(cr).append("\r\n");
-                    hdr.append("Accept-Ranges: bytes\r\n");
-                    hdr.append("Access-Control-Allow-Origin: *\r\n");
-                    hdr.append("Connection: close\r\n\r\n");
-                    out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+                    if (cr != null && cr.contains("/")) {
+                        String totalStr = cr.substring(cr.indexOf('/') + 1).trim();
+                        if (!"*".equals(totalStr)) totalSize = Long.parseLong(totalStr);
+                    }
+                    if (totalSize <= 0) {
+                        String cl = resp.header("Content-Length");
+                        if (cl != null) totalSize = reqStart + Long.parseLong(cl);
+                    }
+                    firstChunkBytes = resp.body().bytes();
+                    break;
+                }
+            }
 
-                    try (InputStream in = resp.body().byteStream()) {
+            if (firstChunkBytes == null || totalSize <= 0) {
+                out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                return;
+            }
+
+            long targetEnd = (reqEnd >= reqStart && reqEnd < totalSize) ? reqEnd : (totalSize - 1);
+            long responseLen = targetEnd - reqStart + 1;
+
+            StringBuilder hdr = new StringBuilder();
+            hdr.append("HTTP/1.1 ").append(hasRange ? "206 Partial Content" : "200 OK").append("\r\n");
+            hdr.append("Content-Type: ").append(contentType).append("\r\n");
+            hdr.append("Content-Length: ").append(responseLen).append("\r\n");
+            if (hasRange) {
+                hdr.append("Content-Range: bytes ").append(reqStart).append("-").append(targetEnd).append("/").append(totalSize).append("\r\n");
+            }
+            hdr.append("Accept-Ranges: bytes\r\n");
+            hdr.append("Access-Control-Allow-Origin: *\r\n");
+            hdr.append("Connection: close\r\n\r\n");
+            out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+
+            if ("HEAD".equals(method)) {
+                out.flush();
+                return;
+            }
+
+            int firstWrite = (int) Math.min(firstChunkBytes.length, responseLen);
+            out.write(firstChunkBytes, 0, firstWrite);
+            out.flush();
+
+            long pos = reqStart + firstWrite;
+            while (pos <= targetEnd) {
+                long nextEnd = Math.min(targetEnd, pos + CHUNK_SIZE - 1);
+                okhttp3.Request chunkReq = new okhttp3.Request.Builder()
+                    .url(cs.url)
+                    .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
+                    .header("Range", "bytes=" + pos + "-" + nextEnd)
+                    .build();
+                try (okhttp3.Response chunkResp = innertubeClient.newCall(chunkReq).execute()) {
+                    if (!chunkResp.isSuccessful() || chunkResp.body() == null) break;
+                    try (InputStream in = chunkResp.body().byteStream()) {
                         byte[] buf = new byte[16384];
                         int n;
                         while ((n = in.read(buf)) != -1) {
                             out.write(buf, 0, n);
+                            pos += n;
                         }
                     }
                     out.flush();
-                    return;
                 }
             }
         } catch (Exception ignored) {}
