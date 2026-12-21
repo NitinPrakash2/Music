@@ -370,13 +370,13 @@ public class RelaxifyAudioPlugin extends Plugin {
                 }
             }
 
-            final long CHUNK_SIZE = 524288L; // 512KB chunks (IOS googlevideo requires bounded Range requests)
+            final long CHUNK_SIZE = 1048576L; // 1MB chunks (max reliable IOS Range size)
             long firstChunkEnd = (reqEnd >= reqStart) ? Math.min(reqEnd, reqStart + CHUNK_SIZE - 1) : (reqStart + CHUNK_SIZE - 1);
 
             CachedStream cs = null;
             long totalSize = -1;
             String contentType = "audio/mp4";
-            byte[] firstChunkBytes = null;
+            okhttp3.Response firstResp = null;
 
             for (int retry = 0; retry < 2; retry++) {
                 try {
@@ -393,32 +393,35 @@ public class RelaxifyAudioPlugin extends Plugin {
                     .header("Range", "bytes=" + reqStart + "-" + firstChunkEnd)
                     .build();
 
-                try (okhttp3.Response resp = innertubeClient.newCall(firstReq).execute()) {
-                    if ((resp.code() == 403 || resp.code() == 410) && retry == 0) {
-                        streamCache.remove(videoId);
-                        continue;
-                    }
-                    if (!resp.isSuccessful() || resp.body() == null) {
-                        out.write(("HTTP/1.1 " + resp.code() + " Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-                        out.flush();
-                        return;
-                    }
-                    contentType = resp.header("Content-Type", cs.mimeType != null ? cs.mimeType : "audio/mp4");
-                    String cr = resp.header("Content-Range");
-                    if (cr != null && cr.contains("/")) {
-                        String totalStr = cr.substring(cr.indexOf('/') + 1).trim();
-                        if (!"*".equals(totalStr)) totalSize = Long.parseLong(totalStr);
-                    }
-                    if (totalSize <= 0) {
-                        String cl = resp.header("Content-Length");
-                        if (cl != null) totalSize = reqStart + Long.parseLong(cl);
-                    }
-                    firstChunkBytes = resp.body().bytes();
-                    break;
+                okhttp3.Response resp = innertubeClient.newCall(firstReq).execute();
+                if ((resp.code() == 403 || resp.code() == 410) && retry == 0) {
+                    resp.close();
+                    streamCache.remove(videoId);
+                    continue;
                 }
+                if (!resp.isSuccessful() || resp.body() == null) {
+                    int code = resp.code();
+                    resp.close();
+                    out.write(("HTTP/1.1 " + code + " Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    return;
+                }
+                contentType = resp.header("Content-Type", cs.mimeType != null ? cs.mimeType : "audio/mp4");
+                String cr = resp.header("Content-Range");
+                if (cr != null && cr.contains("/")) {
+                    String totalStr = cr.substring(cr.indexOf('/') + 1).trim();
+                    if (!"*".equals(totalStr)) totalSize = Long.parseLong(totalStr);
+                }
+                if (totalSize <= 0) {
+                    String cl = resp.header("Content-Length");
+                    if (cl != null) totalSize = reqStart + Long.parseLong(cl);
+                }
+                firstResp = resp;
+                break;
             }
 
-            if (firstChunkBytes == null || totalSize <= 0) {
+            if (firstResp == null || totalSize <= 0) {
+                if (firstResp != null) firstResp.close();
                 out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
                 out.flush();
                 return;
@@ -438,38 +441,61 @@ public class RelaxifyAudioPlugin extends Plugin {
             hdr.append("Access-Control-Allow-Origin: *\r\n");
             hdr.append("Connection: close\r\n\r\n");
             out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+            out.flush();
 
             if ("HEAD".equals(method)) {
-                out.flush();
+                firstResp.close();
                 return;
             }
 
-            int firstWrite = (int) Math.min(firstChunkBytes.length, responseLen);
-            out.write(firstChunkBytes, 0, firstWrite);
-            out.flush();
+            final String streamUrl = cs.url;
+            // Prefetch next 1MB chunk in parallel while streaming current chunk
+            long nextPrefetchStart = Math.min(targetEnd + 1, firstChunkEnd + 1);
+            CompletableFuture<byte[]> nextChunkFuture = (nextPrefetchStart <= targetEnd)
+                ? CompletableFuture.supplyAsync(() -> fetchChunk(streamUrl, nextPrefetchStart, Math.min(targetEnd, nextPrefetchStart + CHUNK_SIZE - 1)), executor)
+                : null;
 
-            long pos = reqStart + firstWrite;
-            while (pos <= targetEnd) {
-                long nextEnd = Math.min(targetEnd, pos + CHUNK_SIZE - 1);
-                okhttp3.Request chunkReq = new okhttp3.Request.Builder()
-                    .url(cs.url)
-                    .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
-                    .header("Range", "bytes=" + pos + "-" + nextEnd)
-                    .build();
-                try (okhttp3.Response chunkResp = innertubeClient.newCall(chunkReq).execute()) {
-                    if (!chunkResp.isSuccessful() || chunkResp.body() == null) break;
-                    try (InputStream in = chunkResp.body().byteStream()) {
-                        byte[] buf = new byte[16384];
-                        int n;
-                        while ((n = in.read(buf)) != -1) {
-                            out.write(buf, 0, n);
-                            pos += n;
-                        }
-                    }
-                    out.flush();
+            long pos = reqStart;
+            try (okhttp3.Response r0 = firstResp; InputStream in = r0.body().byteStream()) {
+                byte[] buf = new byte[16384];
+                int n;
+                while (pos <= targetEnd && (n = in.read(buf)) != -1) {
+                    int toWrite = (int) Math.min(n, targetEnd - pos + 1);
+                    out.write(buf, 0, toWrite);
+                    pos += toWrite;
                 }
+                out.flush();
+            }
+
+            while (pos <= targetEnd && nextChunkFuture != null) {
+                byte[] chunkBytes = nextChunkFuture.get();
+                if (chunkBytes == null || chunkBytes.length == 0) break;
+
+                long upcomingStart = pos + chunkBytes.length;
+                nextChunkFuture = (upcomingStart <= targetEnd)
+                    ? CompletableFuture.supplyAsync(() -> fetchChunk(streamUrl, upcomingStart, Math.min(targetEnd, upcomingStart + CHUNK_SIZE - 1)), executor)
+                    : null;
+
+                int toWrite = (int) Math.min(chunkBytes.length, targetEnd - pos + 1);
+                out.write(chunkBytes, 0, toWrite);
+                out.flush();
+                pos += toWrite;
             }
         } catch (Exception ignored) {}
+    }
+
+    private static byte[] fetchChunk(String url, long start, long end) {
+        okhttp3.Request req = new okhttp3.Request.Builder()
+            .url(url)
+            .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
+            .header("Range", "bytes=" + start + "-" + end)
+            .build();
+        try (okhttp3.Response resp = innertubeClient.newCall(req).execute()) {
+            if (!resp.isSuccessful() || resp.body() == null) return null;
+            return resp.body().bytes();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static CachedStream resolveCachedStream(String videoId, boolean forceRefresh) throws Exception {
