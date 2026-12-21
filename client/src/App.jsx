@@ -966,6 +966,33 @@ function AppInner() {
       }
       if (resolvedUrl) {
         await startPlayback(resolvedUrl)
+      } else if (isNativeAndroid()) {
+        // If this exact videoId is UNPLAYABLE (e.g. Topic/region-restricted), try an alternate upload
+        let altUrl = null
+        try {
+          const cleanArtist = (item.channel || '').replace(/\s*-\s*Topic$/i, '').trim()
+          const q = `${item.title || ''} ${cleanArtist}`.trim()
+          if (q) {
+            const sRes = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}`)
+            if (sRes.ok) {
+              const sData = await sRes.json()
+              const alts = (sData.results || []).filter(r => r?.videoId && r.videoId !== item.videoId).slice(0, 2)
+              for (const alt of alts) {
+                try {
+                  altUrl = await resolveStreamUrl(alt.videoId, API)
+                  if (altUrl) break
+                } catch {}
+              }
+            }
+          }
+        } catch {}
+        if (altUrl) {
+          await startPlayback(altUrl)
+        } else {
+          // Last resort: backend /api/stream proxy
+          const proxyUrl = await resolveStreamUrl(item.videoId, API, { useProxyFallback: true })
+          await startPlayback(proxyUrl)
+        }
       } else {
         setStreamError(lastErr?.message || 'Failed to load audio')
         setIsPlaying(false)

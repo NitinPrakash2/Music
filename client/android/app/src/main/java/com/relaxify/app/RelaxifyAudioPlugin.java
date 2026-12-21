@@ -211,6 +211,10 @@ public class RelaxifyAudioPlugin extends Plugin {
                         return cs;
                     } catch (Exception e) {
                         lastErr = e;
+                        String msg = e.getMessage() != null ? e.getMessage() : "";
+                        if (msg.contains("UNPLAYABLE") || msg.contains("not available")) {
+                            break;
+                        }
                     }
                 }
                 throw new RuntimeException(lastErr != null ? lastErr.getMessage() : "Extraction failed", lastErr);
