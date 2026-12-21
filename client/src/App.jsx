@@ -936,15 +936,23 @@ function AppInner() {
       audio.src = src
       audio.preload = 'auto'
       audio.load()
+      const stallTimer = setTimeout(() => {
+        if (activeItemRef.current?.videoId === item.videoId && audio.readyState < 3 && !audio.paused) {
+          recoverStream(item, audio.currentTime || 0, 1)
+        }
+      }, 7000)
       try {
         await audio.play()
+        clearTimeout(stallTimer)
         setIsPlaying(true)
         preloadNextInQueue()
       } catch (e) {
+        clearTimeout(stallTimer)
         if (e.name === 'AbortError') return
         setStreamError('Tap play to start')
         setIsPlaying(false)
       } finally {
+        clearTimeout(stallTimer)
         setDownloading(false)
         setBuffering(false)
       }

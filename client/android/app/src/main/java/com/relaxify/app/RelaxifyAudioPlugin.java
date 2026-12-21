@@ -33,7 +33,16 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -133,7 +142,7 @@ public class RelaxifyAudioPlugin extends Plugin {
         initialized = true;
     }
 
-    private Stream pickBestPlayableStream(StreamInfo info, boolean preferFallback) {
+    private static Stream pickBestPlayableStream(StreamInfo info, boolean preferFallback) {
         List<AudioStream> audioStreams = info.getAudioStreams();
         if (audioStreams != null && !audioStreams.isEmpty()) {
             List<AudioStream> progressive = audioStreams.stream()
@@ -186,7 +195,7 @@ public class RelaxifyAudioPlugin extends Plugin {
         .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
         .build();
 
-    private CachedStream resolveViaInnerTubeIos(String videoId, boolean preferFallback) {
+    private static CachedStream resolveViaInnerTubeIos(String videoId, boolean preferFallback) {
         try {
             JSONObject client = new JSONObject()
                 .put("clientName", "IOS")
@@ -280,7 +289,123 @@ public class RelaxifyAudioPlugin extends Plugin {
         }
     }
 
-    private CachedStream resolveCachedStream(String videoId, boolean forceRefresh) throws Exception {
+    private static volatile int localProxyPort = -1;
+    private static volatile ServerSocket localProxySocket = null;
+
+    private static synchronized int ensureLocalProxy() throws IOException {
+        if (localProxyPort > 0 && localProxySocket != null && !localProxySocket.isClosed()) {
+            return localProxyPort;
+        }
+        ServerSocket ss = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));
+        localProxySocket = ss;
+        localProxyPort = ss.getLocalPort();
+        Thread acceptThread = new Thread(() -> {
+            while (!ss.isClosed()) {
+                try {
+                    Socket client = ss.accept();
+                    executor.execute(() -> handleProxyClient(client));
+                } catch (IOException ignored) {
+                    if (ss.isClosed()) break;
+                }
+            }
+        }, "RelaxifyLocalProxy");
+        acceptThread.setDaemon(true);
+        acceptThread.start();
+        return localProxyPort;
+    }
+
+    private static void handleProxyClient(Socket client) {
+        try (Socket sock = client) {
+            sock.setSoTimeout(15000);
+            BufferedReader reader = new BufferedReader(new InputStreamReader(sock.getInputStream(), StandardCharsets.US_ASCII));
+            String requestLine = reader.readLine();
+            if (requestLine == null || requestLine.isEmpty()) return;
+
+            String rangeHeader = null;
+            String line;
+            while ((line = reader.readLine()) != null && !line.isEmpty()) {
+                if (line.regionMatches(true, 0, "Range:", 0, 6)) {
+                    rangeHeader = line.substring(6).trim();
+                }
+            }
+
+            String[] parts = requestLine.split(" ");
+            if (parts.length < 2) return;
+            String path = parts[1];
+            String videoId = null;
+            int qIdx = path.indexOf('?');
+            if (qIdx >= 0) {
+                for (String param : path.substring(qIdx + 1).split("&")) {
+                    int eq = param.indexOf('=');
+                    if (eq > 0 && "v".equals(param.substring(0, eq))) {
+                        videoId = URLDecoder.decode(param.substring(eq + 1), "UTF-8");
+                    }
+                }
+            }
+
+            OutputStream out = sock.getOutputStream();
+            if (videoId == null || videoId.isEmpty()) {
+                out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                return;
+            }
+
+            for (int retry = 0; retry < 2; retry++) {
+                CachedStream cs;
+                try {
+                    cs = resolveCachedStream(videoId, retry > 0);
+                } catch (Exception e) {
+                    out.write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    return;
+                }
+
+                okhttp3.Request.Builder reqB = new okhttp3.Request.Builder()
+                    .url(cs.url)
+                    .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)");
+                if (rangeHeader != null && !rangeHeader.isEmpty()) {
+                    reqB.header("Range", rangeHeader);
+                }
+
+                try (okhttp3.Response resp = innertubeClient.newCall(reqB.build()).execute()) {
+                    if ((resp.code() == 403 || resp.code() == 410) && retry == 0) {
+                        streamCache.remove(videoId);
+                        continue;
+                    }
+                    if (!resp.isSuccessful() || resp.body() == null) {
+                        out.write(("HTTP/1.1 " + resp.code() + " Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        out.flush();
+                        return;
+                    }
+
+                    StringBuilder hdr = new StringBuilder();
+                    hdr.append("HTTP/1.1 ").append(resp.code()).append(resp.code() == 206 ? " Partial Content" : " OK").append("\r\n");
+                    String ct = resp.header("Content-Type", cs.mimeType != null ? cs.mimeType : "audio/mp4");
+                    hdr.append("Content-Type: ").append(ct).append("\r\n");
+                    String cl = resp.header("Content-Length");
+                    if (cl != null) hdr.append("Content-Length: ").append(cl).append("\r\n");
+                    String cr = resp.header("Content-Range");
+                    if (cr != null) hdr.append("Content-Range: ").append(cr).append("\r\n");
+                    hdr.append("Accept-Ranges: bytes\r\n");
+                    hdr.append("Access-Control-Allow-Origin: *\r\n");
+                    hdr.append("Connection: close\r\n\r\n");
+                    out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+
+                    try (InputStream in = resp.body().byteStream()) {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                        }
+                    }
+                    out.flush();
+                    return;
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static CachedStream resolveCachedStream(String videoId, boolean forceRefresh) throws Exception {
         if (forceRefresh) {
             streamCache.remove(videoId);
         } else {
@@ -363,8 +488,9 @@ public class RelaxifyAudioPlugin extends Plugin {
         executor.execute(() -> {
             try {
                 CachedStream cs = resolveCachedStream(id, forceRefresh);
+                int port = ensureLocalProxy();
                 JSObject ret = new JSObject();
-                ret.put("url", cs.url);
+                ret.put("url", "http://127.0.0.1:" + port + "/stream?v=" + id);
                 ret.put("mimeType", cs.mimeType);
                 ret.put("duration", cs.duration);
                 call.resolve(ret);
