@@ -872,6 +872,7 @@ function AppInner() {
   }, [activeItem?.videoId, queue])
 
   const play = async (item, list = null) => {
+    if (item?.videoId) activeItemRef.current = item
     if (Array.isArray(list) && list.length > 1) {
       queueRef.current = list
       setQueue(list)
@@ -1670,9 +1671,7 @@ function AppInner() {
           if (rep === 'all' || shuffleRef.current) {
             playNext()
           } else {
-            const idx = q.findIndex(r => r.videoId === cur?.videoId)
-            if (idx !== -1 && idx < q.length - 1) playNext()
-            else playRelatedAutoplay(cur)
+            playNext()
           }
         }}
       />
