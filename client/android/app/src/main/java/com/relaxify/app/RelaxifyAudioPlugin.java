@@ -509,12 +509,6 @@ public class RelaxifyAudioPlugin extends Plugin {
         }
         CompletableFuture<CachedStream> future = inFlightStreams.computeIfAbsent(videoId, id ->
             CompletableFuture.supplyAsync(() -> {
-                CachedStream iosStream = resolveViaInnerTubeIos(id, forceRefresh);
-                if (iosStream != null) {
-                    if (streamCache.size() > 60) streamCache.clear();
-                    streamCache.put(id, iosStream);
-                    return iosStream;
-                }
                 Exception lastErr = null;
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {
@@ -581,9 +575,8 @@ public class RelaxifyAudioPlugin extends Plugin {
         executor.execute(() -> {
             try {
                 CachedStream cs = resolveCachedStream(id, forceRefresh);
-                int port = ensureLocalProxy();
                 JSObject ret = new JSObject();
-                ret.put("url", "http://127.0.0.1:" + port + "/stream?v=" + id);
+                ret.put("url", cs.url);
                 ret.put("mimeType", cs.mimeType);
                 ret.put("duration", cs.duration);
                 call.resolve(ret);
