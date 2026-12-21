@@ -30,6 +30,9 @@ import org.schabi.newpipe.extractor.stream.Stream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
@@ -178,6 +181,105 @@ public class RelaxifyAudioPlugin extends Plugin {
         return null;
     }
 
+    private static final OkHttpClient innertubeClient = new OkHttpClient.Builder()
+        .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+        .build();
+
+    private CachedStream resolveViaInnerTubeIos(String videoId, boolean preferFallback) {
+        try {
+            JSONObject client = new JSONObject()
+                .put("clientName", "IOS")
+                .put("clientVersion", "20.10.4")
+                .put("deviceMake", "Apple")
+                .put("deviceModel", "iPhone16,2")
+                .put("osName", "iPhone")
+                .put("osVersion", "18.3.2.22D82")
+                .put("hl", "en")
+                .put("gl", "IN");
+            JSONObject bodyJson = new JSONObject()
+                .put("context", new JSONObject().put("client", client))
+                .put("videoId", videoId)
+                .put("contentCheckOk", true)
+                .put("racyCheckOk", true);
+
+            okhttp3.Request req = new okhttp3.Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/player")
+                .post(RequestBody.create(bodyJson.toString(), MediaType.parse("application/json")))
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)")
+                .build();
+
+            try (okhttp3.Response resp = innertubeClient.newCall(req).execute()) {
+                if (!resp.isSuccessful() || resp.body() == null) return null;
+                JSONObject data = new JSONObject(resp.body().string());
+                JSONObject playability = data.optJSONObject("playabilityStatus");
+                if (playability == null || !"OK".equalsIgnoreCase(playability.optString("status"))) {
+                    return null;
+                }
+                JSONObject streamingData = data.optJSONObject("streamingData");
+                if (streamingData == null) return null;
+                JSONArray adaptive = streamingData.optJSONArray("adaptiveFormats");
+                if (adaptive == null || adaptive.length() == 0) return null;
+
+                String bestMp4Url = null;
+                int bestMp4Bitrate = -1;
+                String bestOtherUrl = null;
+                String bestOtherMime = "audio/webm";
+                int bestOtherBitrate = -1;
+
+                for (int i = 0; i < adaptive.length(); i++) {
+                    JSONObject f = adaptive.optJSONObject(i);
+                    if (f == null) continue;
+                    String mime = f.optString("mimeType", "");
+                    String url = f.optString("url", "");
+                    if (!mime.startsWith("audio/") || url.isEmpty()) continue;
+                    int bitrate = f.optInt("bitrate", 0);
+                    String cleanMime = mime.contains(";") ? mime.substring(0, mime.indexOf(';')).trim() : mime;
+                    if (cleanMime.contains("audio/mp4")) {
+                        if (bitrate > bestMp4Bitrate) {
+                            bestMp4Bitrate = bitrate;
+                            bestMp4Url = url;
+                        }
+                    } else if (bitrate > bestOtherBitrate) {
+                        bestOtherBitrate = bitrate;
+                        bestOtherUrl = url;
+                        bestOtherMime = cleanMime;
+                    }
+                }
+
+                long duration = 0;
+                JSONObject videoDetails = data.optJSONObject("videoDetails");
+                if (videoDetails != null) {
+                    duration = Long.parseLong(videoDetails.optString("lengthSeconds", "0"));
+                }
+
+                String chosenUrl = null;
+                String chosenMime = "audio/mp4";
+                if (preferFallback && bestOtherUrl != null) {
+                    chosenUrl = bestOtherUrl;
+                    chosenMime = bestOtherMime;
+                } else if (bestMp4Url != null) {
+                    chosenUrl = bestMp4Url;
+                    chosenMime = "audio/mp4";
+                } else if (bestOtherUrl != null) {
+                    chosenUrl = bestOtherUrl;
+                    chosenMime = bestOtherMime;
+                }
+
+                if (chosenUrl == null) return null;
+                return new CachedStream(
+                    chosenUrl,
+                    chosenMime,
+                    duration,
+                    System.currentTimeMillis() + STREAM_CACHE_TTL_MS
+                );
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     private CachedStream resolveCachedStream(String videoId, boolean forceRefresh) throws Exception {
         if (forceRefresh) {
             streamCache.remove(videoId);
@@ -189,6 +291,12 @@ public class RelaxifyAudioPlugin extends Plugin {
         }
         CompletableFuture<CachedStream> future = inFlightStreams.computeIfAbsent(videoId, id ->
             CompletableFuture.supplyAsync(() -> {
+                CachedStream iosStream = resolveViaInnerTubeIos(id, forceRefresh);
+                if (iosStream != null) {
+                    if (streamCache.size() > 60) streamCache.clear();
+                    streamCache.put(id, iosStream);
+                    return iosStream;
+                }
                 Exception lastErr = null;
                 for (int attempt = 0; attempt < 2; attempt++) {
                     try {
