@@ -9,6 +9,24 @@
   --lg-sat: 180%;
 }
 
+/* Ambient Backdrop so Frosted Glass Always Has Rich Color Behind It on Phone & Laptop */
+body .app-ambient-backdrop {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 75vh;
+  background-size: cover;
+  background-position: center;
+  filter: blur(80px) saturate(1.8) brightness(0.32);
+  opacity: 0.55;
+  transform: scale(1.15);
+  pointer-events: none;
+  z-index: 0;
+  transition: background-image 0.8s ease;
+}
+
 /* Shared Optical Glass Layer */
 body .header-btn,
 body .cta-btn,
