@@ -128,48 +128,7 @@ body .suggest-bar-btn::before {
   transition: opacity 0.25s ease;
 }
 
-/* Chromatic iOS Specular Rim (razor-thin optical edge refraction) */
-body .header-btn::after,
-body .cta-btn::after,
-body .back-btn::after,
-body .submit-btn::after,
-body .topbar-icon-btn::after,
-body .topbar-search-btn::after,
-body .np-icon-btn::after,
-body .np-close::after,
-body .np-btn-sm::after,
-body .np-btn-md::after,
-body .np-btn-play::after,
-body .np-vol-btn::after,
-body .hero-play-btn::after,
-body .hero-like-btn::after,
-body .hero-nav-btn::after,
-body .collection-back-btn::after,
-body .collection-play-btn::after,
-body .collection-pill-btn::after,
-body .refresh-btn::after,
-body .search-page-bar button::after,
-body .playlist-error button::after,
-body .home-error button::after,
-body .suggest-bar-btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.05) 35%,
-    rgba(110, 231, 183, 0.12) 68%,
-    rgba(255, 255, 255, 0.18) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1;
-}
+/* Clean Specular Glass Rim without mask-composite (Android WebView safe) */
 
 /* Keep icons and labels above glass layers */
 body .header-btn > *,
@@ -475,22 +434,7 @@ body .np-vol-popup::before {
 }
 
 body .np-vol-popup::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.32) 0%,
-    rgba(255, 255, 255, 0.05) 45%,
-    rgba(255, 255, 255, 0.14) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1;
+  display: none;
 }
 
 body .np-vol-popup > * {

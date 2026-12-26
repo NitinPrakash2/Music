@@ -1,7 +1,6 @@
 package com.relaxify.app;
 
 import android.os.Bundle;
-import android.view.View;
 import android.webkit.WebSettings;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
@@ -13,7 +12,6 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         if (getBridge() != null && getBridge().getWebView() != null) {
-            getBridge().getWebView().setLayerType(View.LAYER_TYPE_HARDWARE, null);
             getBridge().getWebView().getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
 
