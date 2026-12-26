@@ -336,6 +336,12 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
                 onMouseLeave={() => setHeroPaused(false)}
                 onClick={() => onPlayTrack(currentSlide)}
               >
+                {currentSlide.thumbnail && (
+                  <div
+                    className="hero-glass-backdrop"
+                    style={{ backgroundImage: `url(${currentSlide.thumbnail})` }}
+                  />
+                )}
                 <div className="hero-slide-scrim" />
 
                 <div className="hero-slide-content">

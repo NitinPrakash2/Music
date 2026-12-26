@@ -152,7 +152,9 @@ export default function ArtistsPage({ recentlyPlayed = [], onPlayTrack, activeIt
     <div className="collection-page">
       <div className="collection-hero">
         <div className="collection-hero-left">
-          <Mic2 size={22} color="#1ed760" style={{ flexShrink: 0 }} />
+          <div className="collection-icon-glass">
+            <Mic2 size={20} color="#ffffff" />
+          </div>
           <div className="collection-meta">
             <h1 className="collection-title">{selected || 'Artists'}</h1>
             <p className="collection-sub">Best of Artist · {tracks.length} tracks</p>
@@ -194,28 +196,32 @@ export default function ArtistsPage({ recentlyPlayed = [], onPlayTrack, activeIt
                 borderRadius: 16,
                 padding: '12px 14px',
                 background: isCur
-                  ? 'radial-gradient(circle at top right, rgba(30,215,96,0.16), transparent 65%), #1c1e20'
-                  : '#1c1e20',
+                  ? 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(20,22,26,0.52) 100%)'
+                  : 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(18,20,24,0.46) 100%)',
+                backdropFilter: 'blur(20px) saturate(200%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(200%)',
                 cursor: 'pointer',
-                border: isCur ? '1px solid rgba(30,215,96,0.45)' : '1px solid rgba(255,255,255,0.06)',
-                boxShadow: isCur ? '0 10px 28px rgba(0,0,0,0.45)' : 'none',
+                border: isCur ? '1px solid rgba(255,255,255,0.3)' : '1px solid rgba(255,255,255,0.1)',
+                boxShadow: isCur
+                  ? 'inset 0 1px 0 rgba(255,255,255,0.32), 0 10px 28px rgba(0,0,0,0.42)'
+                  : 'inset 0 1px 0 rgba(255,255,255,0.14)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 12,
-                transition: 'transform 0.18s ease, border-color 0.18s ease, background 0.18s ease',
+                transition: 'transform 0.25s cubic-bezier(0.22,1,0.36,1), border-color 0.2s ease, background 0.2s ease',
               }}
-              onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; if (!isCur) e.currentTarget.style.borderColor = 'rgba(255,255,255,0.14)' }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; if (!isCur) e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)' }}
+              onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-2px)'; if (!isCur) e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)' }}
+              onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; if (!isCur) e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)' }}
             >
               <div className="collection-capsule-thumb round" style={{
                 width: 46, height: 46, borderRadius: '50%', overflow: 'hidden', flexShrink: 0,
-                background: '#121314', border: isCur ? '2px solid #1ed760' : '1px solid rgba(255,255,255,0.1)',
+                background: '#121314', border: isCur ? '2px solid rgba(255,255,255,0.65)' : '1px solid rgba(255,255,255,0.14)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
                 {thumb ? (
                   <img src={thumb} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                 ) : (
-                  <span style={{ fontSize: 15, fontWeight: 800, color: isCur ? '#1ed760' : '#a1a1aa' }}>
+                  <span style={{ fontSize: 15, fontWeight: 800, color: isCur ? '#ffffff' : '#a1a1aa' }}>
                     {name[0]?.toUpperCase()}
                   </span>
                 )}

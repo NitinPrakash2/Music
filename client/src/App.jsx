@@ -871,6 +871,28 @@ function AppInner() {
     }
   }, [activeItem?.videoId, queue])
 
+  const consecutiveSkipRef = useRef(0)
+
+  const findAlternateStreamUrl = async (item) => {
+    if (!item?.videoId) return null
+    try {
+      const cleanArtist = (item.channel || '').replace(/\s*-\s*Topic$/i, '').trim()
+      const q = `${item.title || ''} ${cleanArtist}`.trim()
+      if (!q) return null
+      const sRes = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}`)
+      if (!sRes.ok) return null
+      const sData = await sRes.json()
+      const alts = (sData.results || []).filter(r => r?.videoId && r.videoId !== item.videoId).slice(0, 2)
+      for (const alt of alts) {
+        try {
+          const url = await resolveStreamUrl(alt.videoId, API)
+          if (url) return url
+        } catch {}
+      }
+    } catch {}
+    return null
+  }
+
   const play = async (item, list = null) => {
     if (item?.videoId) activeItemRef.current = item
     if (Array.isArray(list) && list.length > 1) {
@@ -950,8 +972,17 @@ function AppInner() {
       } catch (e) {
         clearTimeout(stallTimer)
         if (e.name === 'AbortError') return
-        setStreamError('Tap play to start')
-        setIsPlaying(false)
+        const recovered = await recoverStream(item, 0, 1)
+        if (!recovered) {
+          if (navigator.onLine && consecutiveSkipRef.current < 3) {
+            consecutiveSkipRef.current += 1
+            setStreamError('Track unavailable — skipping to next...')
+            setTimeout(() => playNextRef.current?.(), 500)
+          } else {
+            setStreamError('Tap play to start')
+            setIsPlaying(false)
+          }
+        }
       } finally {
         clearTimeout(stallTimer)
         setDownloading(false)
@@ -970,31 +1001,13 @@ function AppInner() {
           break
         } catch (e) {
           lastErr = e
-          if (attempt === 0) await new Promise(r => setTimeout(r, 600))
+          if (attempt === 0) await new Promise(r => setTimeout(r, 400))
         }
       }
       if (resolvedUrl) {
         await startPlayback(resolvedUrl)
       } else if (isNativeAndroid()) {
-        // If this exact videoId is UNPLAYABLE (e.g. Topic/region-restricted), try an alternate upload
-        let altUrl = null
-        try {
-          const cleanArtist = (item.channel || '').replace(/\s*-\s*Topic$/i, '').trim()
-          const q = `${item.title || ''} ${cleanArtist}`.trim()
-          if (q) {
-            const sRes = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}`)
-            if (sRes.ok) {
-              const sData = await sRes.json()
-              const alts = (sData.results || []).filter(r => r?.videoId && r.videoId !== item.videoId).slice(0, 2)
-              for (const alt of alts) {
-                try {
-                  altUrl = await resolveStreamUrl(alt.videoId, API)
-                  if (altUrl) break
-                } catch {}
-              }
-            }
-          }
-        } catch {}
+        const altUrl = await findAlternateStreamUrl(item)
         if (altUrl) {
           await startPlayback(altUrl)
         } else {
@@ -1031,10 +1044,18 @@ function AppInner() {
       setStreamError('')
       setBuffering(true)
       pendingResumeTimeRef.current = resumeAt
-      const freshUrl = await resolveStreamUrl(cur.videoId, API, {
-        forceRefresh: true,
-        useProxyFallback: attempt >= 2,
-      })
+      let freshUrl = null
+      if (attempt === 1) {
+        freshUrl = await resolveStreamUrl(cur.videoId, API, { forceRefresh: true })
+      } else if (attempt === 2) {
+        freshUrl = await findAlternateStreamUrl(cur)
+      }
+      if (!freshUrl) {
+        freshUrl = await resolveStreamUrl(cur.videoId, API, {
+          forceRefresh: true,
+          useProxyFallback: attempt >= 3,
+        })
+      }
       audio.src = freshUrl
       audio.preload = 'auto'
       audio.load()
@@ -1042,7 +1063,8 @@ function AppInner() {
       setIsPlaying(true)
       setBuffering(false)
       return true
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return true
       setBuffering(false)
       setIsPlaying(false)
       return false
@@ -1101,7 +1123,8 @@ function AppInner() {
     }
   }
 
-  const playNext = async () => {
+  const playNext = async (manual = false) => {
+    if (manual) consecutiveSkipRef.current = 0
     const q = queueRef.current
     const cur = activeItemRef.current
     if (q.length > 1) {
@@ -1384,6 +1407,15 @@ function AppInner() {
             style={{ backgroundImage: `url(${(isPlaying && activeItem?.thumbnail) ? activeItem.thumbnail : heroAmbientThumb})` }}
           />
         ) : null}
+        <svg aria-hidden="true" style={{ position: 'absolute', width: 0, height: 0, pointerEvents: 'none' }}>
+          <defs>
+            <linearGradient id="rx-glossy-heart" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="48%" stopColor="rgba(255, 255, 255, 0.72)" />
+              <stop offset="100%" stopColor="rgba(180, 195, 210, 0.42)" />
+            </linearGradient>
+          </defs>
+        </svg>
         <div className={`sidebar-wrap${sidebarOpen ? '' : ' closed'}`} style={{ position: 'relative', zIndex: 2 }}>
           <Sidebar
             user={user}
@@ -1624,6 +1656,7 @@ function AppInner() {
         onCanPlay={() => setBuffering(false)}
         onPlaying={() => {
           setBuffering(false)
+          consecutiveSkipRef.current = 0
           if (activeItemRef.current?.videoId) {
             streamRetryRef.current = { videoId: activeItemRef.current.videoId, count: 0 }
           }
@@ -1631,14 +1664,21 @@ function AppInner() {
         onError={async e => {
           const cur = activeItemRef.current
           const resumeAt = audioRef.current?.currentTime || 0
+          preloadedStreamRef.current = { videoId: null, url: null, expiresAt: 0 }
           if (cur?.videoId) {
             const tracker = streamRetryRef.current
             const nextCount = tracker.videoId === cur.videoId ? tracker.count + 1 : 1
-            if (nextCount <= 2) {
+            if (nextCount <= 3) {
               streamRetryRef.current = { videoId: cur.videoId, count: nextCount }
               const ok = await recoverStream(cur, resumeAt, nextCount)
               if (ok) return
             }
+          }
+          if (navigator.onLine && consecutiveSkipRef.current < 3) {
+            consecutiveSkipRef.current += 1
+            setStreamError('Track unavailable — skipping to next...')
+            setTimeout(() => playNextRef.current?.(), 500)
+            return
           }
           const m = { 1: 'Aborted', 2: 'Network error', 3: 'Decode error', 4: 'Unsupported format' }
           setStreamError(m[e.target.error?.code] || 'Stream error — tap Play to retry')
@@ -1705,7 +1745,7 @@ function AppInner() {
                 ? <Pause size={20} fill="currentColor" />
                 : <Play size={20} fill="currentColor" style={{ marginLeft: 2 }} />}
           </button>
-          <button className="bar-skip" onClick={playNext}><SkipForward size={20} /></button>
+          <button className="bar-skip" onClick={() => playNext(true)}><SkipForward size={20} /></button>
         </div>
 
         <div className="bar-right">
@@ -2164,7 +2204,7 @@ function AppInner() {
                       ? <Pause size={26} fill="currentColor" />
                       : <Play size={26} fill="currentColor" style={{ marginLeft: 3 }} />}
                 </button>
-                <button className="np-btn-md" onClick={playNext}>
+                <button className="np-btn-md" onClick={() => playNext(true)}>
                   <SkipForward size={22} />
                 </button>
                 <button className={`np-btn-sm${repeat !== 'off' ? ' np-btn-active' : ''}`} onClick={cycleRepeat}>

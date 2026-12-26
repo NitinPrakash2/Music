@@ -142,45 +142,62 @@ public class RelaxifyAudioPlugin extends Plugin {
         initialized = true;
     }
 
-    private static Stream pickBestPlayableStream(StreamInfo info, boolean preferFallback) {
-        List<AudioStream> audioStreams = info.getAudioStreams();
-        if (audioStreams != null && !audioStreams.isEmpty()) {
-            List<AudioStream> progressive = audioStreams.stream()
-                .filter(s -> s.getContent() != null && !s.getContent().isEmpty()
-                    && s.isUrl()
-                    && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
-                .toList();
+    private static boolean isStreamReachable(String url) {
+        if (url == null || url.isEmpty()) return false;
+        okhttp3.Request req = new okhttp3.Request.Builder()
+            .url(url)
+            .header("Range", "bytes=0-0")
+            .build();
+        try (okhttp3.Response resp = innertubeClient.newCall(req).execute()) {
+            return resp.isSuccessful() || resp.code() == 206;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
-            if (!progressive.isEmpty()) {
-                if (preferFallback) {
-                    AudioStream nonM4a = progressive.stream()
-                        .filter(s -> s.getFormat() == null || !"m4a".equalsIgnoreCase(s.getFormat().getSuffix()))
-                        .max(Comparator.comparingInt(AudioStream::getAverageBitrate))
-                        .orElse(null);
-                    if (nonM4a != null) return nonM4a;
-                }
-                return progressive.stream()
-                    .max(Comparator
-                        .comparingInt((AudioStream s) -> (s.getFormat() != null && "m4a".equalsIgnoreCase(s.getFormat().getSuffix())) ? 1 : 0)
-                        .thenComparingInt(AudioStream::getAverageBitrate))
-                    .orElse(progressive.get(0));
+    private static List<Stream> getCandidateStreams(StreamInfo info, boolean preferFallback) {
+        List<Stream> candidates = new java.util.ArrayList<>();
+        List<AudioStream> audioStreams = info.getAudioStreams();
+        List<VideoStream> videoStreams = info.getVideoStreams();
+
+        List<AudioStream> progressiveAudio = (audioStreams == null) ? List.of() : audioStreams.stream()
+            .filter(s -> s.getContent() != null && !s.getContent().isEmpty()
+                && s.isUrl()
+                && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
+            .toList();
+
+        List<VideoStream> progressiveMuxed = (videoStreams == null) ? List.of() : videoStreams.stream()
+            .filter(s -> !s.isVideoOnly()
+                && s.getContent() != null && !s.getContent().isEmpty()
+                && s.isUrl()
+                && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
+            .sorted(Comparator.comparingInt(VideoStream::getBitrate))
+            .toList();
+
+        if (preferFallback) {
+            candidates.addAll(progressiveMuxed);
+        }
+        progressiveAudio.stream()
+            .sorted(Comparator
+                .comparingInt((AudioStream s) -> (s.getFormat() != null && "m4a".equalsIgnoreCase(s.getFormat().getSuffix())) ? 1 : 0)
+                .thenComparingInt(AudioStream::getAverageBitrate)
+                .reversed())
+            .forEach(candidates::add);
+        if (!preferFallback) {
+            candidates.addAll(progressiveMuxed);
+        }
+        return candidates;
+    }
+
+    private static Stream pickBestPlayableStream(StreamInfo info, boolean preferFallback) {
+        List<Stream> candidates = getCandidateStreams(info, preferFallback);
+        for (Stream s : candidates) {
+            if (isStreamReachable(s.getContent())) {
+                return s;
             }
         }
-
-        // Fallback to muxed progressive MP4 stream (e.g. itag 18) when audio-only streams are DASH-only or fail
-        List<VideoStream> videoStreams = info.getVideoStreams();
-        if (videoStreams != null && !videoStreams.isEmpty()) {
-            VideoStream muxed = videoStreams.stream()
-                .filter(s -> !s.isVideoOnly()
-                    && s.getContent() != null && !s.getContent().isEmpty()
-                    && s.isUrl()
-                    && s.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP)
-                .min(Comparator.comparingInt(VideoStream::getBitrate))
-                .orElse(null);
-            if (muxed != null) return muxed;
-        }
-
-        // Last resort: any audio stream with a URL
+        if (!candidates.isEmpty()) return candidates.get(0);
+        List<AudioStream> audioStreams = info.getAudioStreams();
         if (audioStreams != null && !audioStreams.isEmpty()) {
             return audioStreams.stream()
                 .filter(s -> s.getContent() != null && !s.getContent().isEmpty())

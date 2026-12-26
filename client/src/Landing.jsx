@@ -1,78 +1,49 @@
-import React, { useEffect } from 'react';
-import { Music, PlayCircle, Flame, Zap, ListMusic, AudioLines, MonitorSmartphone, Ban } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Music, PlayCircle, Zap, ListMusic,
+  Smartphone, Ban, Mic2, ChevronDown, Radio
+} from 'lucide-react';
+
+const API = import.meta.env.VITE_API_URL || '';
+
+const FEATURES = [
+  { Icon: Zap, title: 'Instant Search & Suggestions', desc: 'Get real-time autocomplete suggestions with pre-warmed audio startup.' },
+  { Icon: Radio, title: 'YT Music Up Next Radio', desc: 'Endless mood-matched related tracks without duplicate song uploads.' },
+  { Icon: Mic2, title: 'Time-Synced Lyrics', desc: 'Follow along line-by-line with live LRC lyrics and tap-to-seek.' },
+  { Icon: Smartphone, title: 'Android App & Lock-Screen', desc: 'Background playback, notification controls, and earbuds double-tap skip.' },
+  { Icon: ListMusic, title: 'Playlists & Liked Library', desc: 'Create custom playlists and sync favourites across your devices.' },
+  { Icon: Ban, title: 'Zero Ads Forever', desc: 'No audio ads, no forced video streams, and no subscription paywalls.' },
+];
+
+const FAQS = [
+  {
+    q: 'Is Relaxify really 100% free with zero ads?',
+    a: 'Yes! Relaxify streams music cleanly without injecting audio ads, video interruptions, or subscription paywalls.',
+  },
+  {
+    q: 'Can I use Relaxify on Android with lock-screen & earbuds controls?',
+    a: 'Yes! Relaxify supports background playback, notification media controls, and double-tap earbud skipping on Android.',
+  },
+  {
+    q: 'Why create an account?',
+    a: 'Signing in lets you save Liked Songs, build custom playlists, and sync your search history across sessions.',
+  },
+  {
+    q: 'How does Up Next keep matching the vibe?',
+    a: 'Relaxify uses YouTube Music radio mixes and style-tag detection (like Lofi, Slowed + Reverb, or Party) while filtering repeated uploads.',
+  },
+];
 
 export default function Landing({ onEnter, onSignIn }) {
-  useEffect(() => {
-    const style = document.createElement('style')
-    style.id = 'reveal-styles'
-    style.textContent = `
-      .reveal { opacity: 0; transform: translateY(48px); transition: opacity 0.7s cubic-bezier(0.16,1,0.3,1), transform 0.7s cubic-bezier(0.16,1,0.3,1); }
-      .reveal.visible { opacity: 1 !important; transform: translateY(0) !important; }
-      .reveal-left { opacity: 0; transform: translateX(-48px); transition: opacity 0.7s cubic-bezier(0.16,1,0.3,1), transform 0.7s cubic-bezier(0.16,1,0.3,1); }
-      .reveal-left.visible { opacity: 1 !important; transform: translateX(0) !important; }
-      .reveal-scale { opacity: 0; transform: scale(0.88); transition: opacity 0.6s cubic-bezier(0.16,1,0.3,1), transform 0.6s cubic-bezier(0.16,1,0.3,1); }
-      .reveal-scale.visible { opacity: 1 !important; transform: scale(1) !important; }
-    `
-    document.head.appendChild(style)
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const el = entry.target
-          setTimeout(() => el.classList.add('visible'), Number(el.dataset.delay || 0))
-          observer.unobserve(el)
-        }
-      })
-    }, { threshold: 0.12 })
-    document.querySelectorAll('.reveal, .reveal-left, .reveal-scale').forEach(el => observer.observe(el))
-    return () => { observer.disconnect(); document.getElementById('reveal-styles')?.remove() }
-  }, [])
+  const [openFaq, setOpenFaq] = useState(0);
 
-  useEffect(() => {
-    // Feature card spotlight + 3D tilt
-    const cards = document.querySelectorAll('.feature-card')
-    const handleMove = (e) => {
-      const card = e.currentTarget
-      const rect = card.getBoundingClientRect()
-      const x = ((e.clientX - rect.left) / rect.width) * 100
-      const y = ((e.clientY - rect.top) / rect.height) * 100
-      const rotX = ((e.clientY - rect.top) / rect.height - 0.5) * -10
-      const rotY = ((e.clientX - rect.left) / rect.width - 0.5) * 10
-      card.style.setProperty('--mx', `${x}%`)
-      card.style.setProperty('--my', `${y}%`)
-      card.style.transform = `perspective(800px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-8px)`
-    }
-    const handleLeave = (e) => {
-      e.currentTarget.style.transform = ''
-    }
-    cards.forEach(c => { c.addEventListener('mousemove', handleMove); c.addEventListener('mouseleave', handleLeave) })
-
-    // CTA ripple mouse tracking
-    const btns = document.querySelectorAll('.cta-btn')
-    const handleBtnMove = (e) => {
-      const btn = e.currentTarget
-      const rect = btn.getBoundingClientRect()
-      btn.style.setProperty('--rx', `${((e.clientX - rect.left) / rect.width) * 100}%`)
-      btn.style.setProperty('--ry', `${((e.clientY - rect.top) / rect.height) * 100}%`)
-    }
-    btns.forEach(b => b.addEventListener('mousemove', handleBtnMove))
-
-    return () => {
-      cards.forEach(c => { c.removeEventListener('mousemove', handleMove); c.removeEventListener('mouseleave', handleLeave) })
-      btns.forEach(b => b.removeEventListener('mousemove', handleBtnMove))
-    }
-  }, [])
   return (
     <>
       <style>
         {`
           @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-          * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-          }
-
+          * { box-sizing: border-box; margin: 0; padding: 0; }
           body, html {
             background-color: #050505;
             color: #ffffff;
@@ -81,9 +52,8 @@ export default function Landing({ onEnter, onSignIn }) {
             overflow-x: hidden;
           }
 
-          /* --- REUSABLE UTILITIES --- */
           .section-padding {
-            padding: 6rem 5%;
+            padding: 4.5rem 5%;
             width: 100%;
             display: flex;
             flex-direction: column;
@@ -91,449 +61,283 @@ export default function Landing({ onEnter, onSignIn }) {
           }
 
           .section-title {
-            font-size: clamp(2rem, 4vw, 3rem);
+            font-size: clamp(1.55rem, 3.8vw, 2.6rem);
             font-weight: 800;
-            margin-bottom: 1rem;
+            margin-bottom: 0.65rem;
             text-align: center;
-            letter-spacing: -0.02em;
+            letter-spacing: -0.025em;
+            line-height: 1.15;
           }
 
           .section-subtitle {
-            font-size: 1.125rem;
+            font-size: clamp(0.9rem, 1.9vw, 1.05rem);
             color: #a1a1aa;
             text-align: center;
-            max-width: 600px;
-            margin-bottom: 4rem;
-            line-height: 1.6;
+            max-width: 540px;
+            margin-bottom: 2.5rem;
+            line-height: 1.55;
           }
 
-          /* --- FIXED HEADER --- */
+          /* HEADER */
           .header {
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 72px;
+            top: 0; left: 0; right: 0;
+            height: 62px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             padding: 0 5%;
-            background: rgba(5, 5, 5, 0.75);
+            background: rgba(5, 5, 5, 0.8);
             backdrop-filter: blur(20px);
             -webkit-backdrop-filter: blur(20px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
             z-index: 1000;
-            transition: all 0.3s ease;
           }
 
           .logo {
-            font-size: 1.5rem;
+            font-size: 1.28rem;
             font-weight: 800;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.4px;
             display: flex;
             align-items: center;
             gap: 8px;
             cursor: pointer;
           }
+          .logo-word { display: inline-flex; align-items: baseline; }
+          .logo-word span { color: #1ed760; }
 
-          .logo span {
-            color: #1ed760;
-          }
-
-          .nav-links {
-            display: flex;
-            gap: 32px;
-          }
-
+          .nav-links { display: flex; gap: 28px; }
           .nav-links a {
             color: #a1a1aa;
             text-decoration: none;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 500;
             transition: color 0.2s ease;
           }
-
-          .nav-links a:hover {
-            color: #ffffff;
-          }
+          .nav-links a:hover { color: #ffffff; }
 
           .header-btn {
-            background: transparent;
-            color: #1ed760;
-            border: 1px solid #1ed760;
+            background: rgba(255, 255, 255, 0.08);
+            color: #f4f4f5;
+            border: 1px solid rgba(255, 255, 255, 0.16);
             border-radius: 100px;
-            padding: 8px 20px;
-            font-size: 0.9rem;
+            padding: 6px 16px;
+            font-size: 0.84rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.2s ease;
             font-family: inherit;
           }
+          .header-btn:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
 
-          .header-btn:hover {
-            background: rgba(30, 215, 96, 0.1);
-            transform: translateY(-1px);
-          }
-
-          /* --- HERO SECTION --- */
+          /* HERO */
           .hero-section {
-            min-height: 100vh;
-            padding-top: 72px;
+            min-height: 88svh;
+            padding: 88px 5% 4rem;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
             position: relative;
-            background-image: radial-gradient(ellipse at 50% 10%, rgba(30, 215, 96, 0.15) 0%, transparent 70%);
+            background-image: radial-gradient(ellipse at 50% 6%, rgba(30, 215, 96, 0.14) 0%, transparent 65%);
           }
 
           .badge {
-            background: rgba(30, 215, 96, 0.1);
-            border: 1px solid rgba(30, 215, 96, 0.2);
+            background: rgba(30, 215, 96, 0.08);
+            border: 1px solid rgba(30, 215, 96, 0.22);
             color: #1ed760;
-            padding: 6px 16px;
+            padding: 5px 13px;
             border-radius: 100px;
-            font-size: 0.875rem;
+            font-size: 0.78rem;
             font-weight: 600;
-            margin-bottom: 2rem;
+            margin-bottom: 1.25rem;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            animation: slideDown 0.6s ease-out;
+            gap: 6px;
+            animation: slideDown 0.5s ease-out;
           }
 
           .hero-title {
-            font-size: clamp(3.5rem, 7vw, 5.5rem);
+            font-size: clamp(2.05rem, 6.2vw, 4.6rem);
             font-weight: 800;
-            line-height: 1.05;
-            margin: 0 0 1.5rem;
+            line-height: 1.08;
+            margin: 0 0 1rem;
             letter-spacing: -0.03em;
-            animation: fadeUp 0.8s ease-out;
+            max-width: 780px;
+            animation: fadeUp 0.6s ease-out;
           }
 
           .hero-title span {
-            background: linear-gradient(135deg, #1ed760 0%, #ff9500 100%);
+            background: linear-gradient(135deg, #1ed760 0%, #f59e0b 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
           }
 
           .hero-subtitle {
-            font-size: clamp(1.125rem, 2vw, 1.25rem);
+            font-size: clamp(0.92rem, 2vw, 1.12rem);
             color: #a1a1aa;
-            max-width: 600px;
-            margin: 0 0 3rem;
-            line-height: 1.6;
-            animation: fadeUp 1s ease-out;
+            max-width: 520px;
+            margin: 0 0 1.85rem;
+            line-height: 1.58;
+            animation: fadeUp 0.75s ease-out;
           }
 
           .cta-group {
             display: flex;
-            gap: 16px;
-            animation: fadeUp 1.2s ease-out;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            animation: fadeUp 0.9s ease-out;
           }
 
           .cta-btn {
             background: #1ed760;
-            color: #0a0a0a;
+            color: #070707;
             border: none;
             border-radius: 100px;
-            padding: 18px 40px;
-            font-size: 1.125rem;
+            padding: 9px 18px;
+            font-size: 0.85rem;
             font-weight: 700;
             cursor: pointer;
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 12px;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 4px 20px rgba(30, 215, 96, 0.2);
+            justify-content: center;
+            gap: 6px;
+            transition: background 0.2s ease, transform 0.2s ease;
             font-family: inherit;
+            width: auto;
           }
+          .cta-btn:hover { background: rgba(255, 255, 255, 0.18); transform: translateY(-1px); }
 
-          .cta-btn:hover {
-            transform: translateY(-3px) scale(1.02);
-            box-shadow: 0 12px 28px -6px rgba(30, 215, 96, 0.5);
-            background: #f5d470;
-          }
-
-          .secondary-btn {
-            background: rgba(255, 255, 255, 0.05);
-            color: #ffffff;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 100px;
-            padding: 18px 40px;
-            font-size: 1.125rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            font-family: inherit;
-          }
-
-          .secondary-btn:hover {
-            background: rgba(255, 255, 255, 0.1);
-            border-color: rgba(255, 255, 255, 0.2);
-            transform: translateY(-3px);
-          }
-
-          /* --- STATS SECTION --- */
+          /* STATS STRIP (Minimal glass bar, no heavy box) */
           .stats-container {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 2rem;
+            gap: 1rem;
             width: 100%;
-            max-width: 1000px;
-            padding: 3rem;
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 32px;
-            margin-top: -5rem;
-            position: relative;
-            z-index: 10;
-            backdrop-filter: blur(20px);
+            max-width: 780px;
+            padding: 1.5rem 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
           }
+          .stat-item { text-align: center; }
+          .stat-number { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; color: #1ed760; margin-bottom: 0.2rem; }
+          .stat-label { font-size: 0.8rem; color: #a1a1aa; font-weight: 500; }
 
-          .stat-item {
-            text-align: center;
-          }
-
-          .stat-number {
-            font-size: 2.5rem;
-            font-weight: 800;
-            color: #1ed760;
-            margin-bottom: 0.5rem;
-          }
-
-          .stat-label {
-            font-size: 0.95rem;
-            color: #a1a1aa;
-            font-weight: 500;
-          }
-
-          /* --- FEATURES SECTION --- */
+          /* FEATURES - Premium open editorial grid (no heavy boxes) */
           .features-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 2rem;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 2rem 2.25rem;
             width: 100%;
-            max-width: 1200px;
+            max-width: 1080px;
           }
-
-          .feature-card {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 24px;
-            padding: 2.5rem;
-            transition: all 0.4s ease;
+          .feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 0.5rem 0;
+            transition: transform 0.2s ease;
           }
-
-          .feature-card:hover {
-            background: rgba(255, 255, 255, 0.04);
-            border-color: rgba(30, 215, 96, 0.3);
-            transform: translateY(-8px);
-          }
-
+          .feature-item:hover { transform: translateY(-2px); }
           .feature-icon-wrapper {
-            background: rgba(30, 215, 96, 0.1);
-            width: 64px;
-            height: 64px;
-            border-radius: 18px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 1.5rem;
+            background: linear-gradient(135deg, rgba(30, 215, 96, 0.16), rgba(30, 215, 96, 0.04));
+            border: 1px solid rgba(30, 215, 96, 0.22);
+            width: 42px; height: 42px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
             color: #1ed760;
+            flex-shrink: 0;
           }
+          .feature-title { font-size: 1rem; font-weight: 700; margin-bottom: 0.3rem; color: #f4f4f5; }
+          .feature-desc { color: #a1a1aa; font-size: 0.87rem; line-height: 1.52; }
 
-          .feature-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-            margin-bottom: 0.75rem;
-          }
-
-          .feature-desc {
-            color: #a1a1aa;
-            line-height: 1.6;
-          }
-
-          /* --- FAQ SECTION --- */
-          .faq-grid {
-            width: 100%;
-            max-width: 800px;
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-          }
-
+          /* FAQ - Minimal divider accordion (always visible, never vanishes) */
+          .faq-grid { width: 100%; max-width: 720px; display: flex; flex-direction: column; }
           .faq-item {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 16px;
-            padding: 1.5rem 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 1.05rem 0.25rem;
+            cursor: pointer;
+            transition: border-color 0.2s ease;
           }
+          .faq-item:first-child { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+          .faq-item.open { border-bottom-color: rgba(30, 215, 96, 0.35); }
+          .faq-q-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+          .faq-question { font-size: 0.98rem; font-weight: 600; color: #f4f4f5; text-align: left; }
+          .faq-item.open .faq-question { color: #1ed760; }
+          .faq-chevron { color: #a1a1aa; flex-shrink: 0; transition: transform 0.22s ease; }
+          .faq-item.open .faq-chevron { transform: rotate(180deg); color: #1ed760; }
+          .faq-answer { color: #a1a1aa; font-size: 0.88rem; line-height: 1.58; margin-top: 0.6rem; text-align: left; }
 
-          .faq-question {
-            font-size: 1.125rem;
-            font-weight: 600;
-            color: #fff;
-            margin-bottom: 0.5rem;
-          }
-
-          .faq-answer {
-            color: #a1a1aa;
-            line-height: 1.6;
-          }
-
-          /* --- BOTTOM CTA --- */
-          .bottom-cta {
-            margin: 4rem 5%;
-            padding: 5rem 2rem;
-            background: linear-gradient(135deg, rgba(30, 215, 96, 0.1) 0%, rgba(255, 149, 0, 0.05) 100%);
-            border: 1px solid rgba(30, 215, 96, 0.2);
-            border-radius: 40px;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-          }
-
-          /* --- FOOTER --- */
+          /* FOOTER */
           .footer {
             background: #030303;
-            border-top: 1px solid rgba(255, 255, 255, 0.05);
-            padding: 5rem 5% 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 3rem 5% 1.5rem;
           }
-
           .footer-grid {
-            max-width: 1200px;
-            margin: 0 auto;
+            max-width: 1080px;
+            margin: 0 auto 2rem;
             display: grid;
-            grid-template-columns: 2fr 1fr 1fr 1fr;
-            gap: 3rem;
-            margin-bottom: 4rem;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: 2rem;
           }
-
-          .footer-brand p {
-            color: #a1a1aa;
-            line-height: 1.6;
-            margin-top: 1rem;
-            max-width: 300px;
-          }
-
-          .footer-col h4 {
-            font-size: 1rem;
-            font-weight: 700;
-            margin-bottom: 1.5rem;
-          }
-
-          .footer-col ul {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-          }
-
-          .footer-col a {
-            color: #a1a1aa;
-            text-decoration: none;
-            transition: color 0.2s;
-          }
-
-          .footer-col a:hover {
-            color: #1ed760;
-          }
-
+          .footer-brand p { color: #a1a1aa; font-size: 0.86rem; line-height: 1.55; margin-top: 0.75rem; max-width: 280px; }
+          .footer-col h4 { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.85rem; }
+          .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+          .footer-col a { color: #a1a1aa; text-decoration: none; font-size: 0.85rem; transition: color 0.2s; }
+          .footer-col a:hover { color: #ffffff; }
           .footer-bottom {
-            max-width: 1200px;
+            max-width: 1080px;
             margin: 0 auto;
             border-top: 1px solid rgba(255, 255, 255, 0.05);
-            padding-top: 2rem;
+            padding-top: 1.25rem;
             display: flex;
             justify-content: space-between;
-            color: #52525b;
-            font-size: 0.875rem;
+            color: #71717a;
+            font-size: 0.8rem;
           }
 
-          /* Responsive */
+          @media (max-width: 860px) {
+            .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+          }
+
           @media (max-width: 768px) {
+            .header { height: 56px; padding: 0 4.5%; }
+            .logo { font-size: 1.15rem; gap: 7px; }
             .nav-links { display: none; }
-            .cta-group { flex-direction: column; width: 100%; max-width: 300px; }
-            .stats-container { grid-template-columns: 1fr; margin-top: 2rem; padding: 2rem; }
-            .footer-grid { grid-template-columns: 1fr; gap: 2rem; }
-            .footer-bottom { flex-direction: column; gap: 1rem; text-align: center; }
+            .header-btn { padding: 5px 13px; font-size: 0.8rem; }
+            .section-padding { padding: 2.75rem 5%; }
+            .hero-section { min-height: auto; padding: 86px 5% 2.75rem; }
+            .badge { font-size: 0.72rem; padding: 4px 11px; margin-bottom: 1rem; }
+            .hero-title { font-size: clamp(1.85rem, 8.2vw, 2.35rem); margin-bottom: 0.75rem; }
+            .hero-subtitle { font-size: 0.88rem; margin-bottom: 1.35rem; }
+            .cta-btn { padding: 8px 16px; font-size: 0.82rem; }
+            .stats-container { gap: 0.5rem; padding: 1.15rem 0.25rem; }
+            .stat-label { font-size: 0.72rem; }
+            .features-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+            .feature-icon-wrapper { width: 38px; height: 38px; border-radius: 10px; }
+            .feature-title { font-size: 0.94rem; }
+            .feature-desc { font-size: 0.83rem; }
+            .faq-question { font-size: 0.9rem; }
+            .faq-answer { font-size: 0.83rem; }
+            .footer { padding: 2.25rem 5% 1.25rem; }
+            .footer-grid { grid-template-columns: 1fr; gap: 1.5rem; }
+            .footer-bottom { flex-direction: column; gap: 0.5rem; text-align: center; }
           }
 
-          /* Animations */
-          @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
-          @keyframes slideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-          @keyframes pulse-glow { 0%,100% { box-shadow: 0 4px 20px rgba(30, 215, 96,0.25); } 50% { box-shadow: 0 4px 48px rgba(30, 215, 96,0.6); } }
-          @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
-
-          /* CTA ripple */
-          .cta-btn { position: relative; overflow: hidden; animation: pulse-glow 3s ease-in-out infinite; }
-          .cta-btn:hover { animation: none; }
-          .cta-btn::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at var(--rx,50%) var(--ry,50%), rgba(255,255,255,0.22) 0%, transparent 65%); opacity: 0; transition: opacity 0.3s; border-radius: inherit; pointer-events: none; }
-          .cta-btn:hover::after { opacity: 1; }
-
-          /* Secondary btn glow border */
-          .secondary-btn { position: relative; overflow: hidden; }
-          .secondary-btn::before { content: ''; position: absolute; inset: -1px; border-radius: 100px; background: linear-gradient(135deg, rgba(30, 215, 96,0.4), transparent 60%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
-          .secondary-btn:hover::before { opacity: 1; }
-
-          /* Header btn fill sweep */
-          .header-btn { position: relative; overflow: hidden; z-index: 0; }
-          .header-btn::before { content: ''; position: absolute; inset: 0; background: #1ed760; transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease; border-radius: 100px; z-index: -1; }
-          .header-btn:hover::before { transform: scaleX(1); }
-          .header-btn:hover { color: #0a0a0a; }
-
-          /* Nav underline slide */
-          .nav-links a { position: relative; }
-          .nav-links a::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 0; height: 2px; background: #1ed760; border-radius: 2px; transition: width 0.3s ease; }
-          .nav-links a:hover::after { width: 100%; }
-
-          /* Logo bounce */
-          .logo { transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1); }
-          .logo:hover { transform: scale(1.06); }
-
-          /* Feature card spotlight + icon spring */
-          .feature-card { position: relative; overflow: hidden; transform-style: preserve-3d; will-change: transform; }
-          .feature-card::before { content: ''; position: absolute; inset: 0; border-radius: 24px; background: radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(30, 215, 96,0.08) 0%, transparent 55%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
-          .feature-card:hover::before { opacity: 1; }
-          .feature-icon-wrapper { transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.3s ease; }
-          .feature-card:hover .feature-icon-wrapper { transform: scale(1.18) rotate(8deg); box-shadow: 0 8px 28px rgba(30, 215, 96,0.3); }
-
-          /* Badge shimmer on hover */
-          .badge { transition: background 0.3s; }
-          .badge:hover { background: linear-gradient(90deg, rgba(30, 215, 96,0.18), rgba(255,149,0,0.18), rgba(30, 215, 96,0.18)); background-size: 200% auto; animation: shimmer 1.5s linear infinite; border-color: rgba(30, 215, 96,0.4); }
-
-          /* Stat item lift */
-          .stat-item { transition: transform 0.3s ease; cursor: default; }
-          .stat-item:hover { transform: translateY(-6px); }
-          .stat-item:hover .stat-number { text-shadow: 0 0 24px rgba(30, 215, 96,0.6); }
-          .stat-number { transition: text-shadow 0.3s; }
-
-          /* FAQ item hover */
-          .faq-item { transition: all 0.3s ease; cursor: default; }
-          .faq-item:hover { border-color: rgba(30, 215, 96,0.25); background: rgba(30, 215, 96,0.03); transform: translateX(6px); }
-
-          /* Bottom CTA glow */
-          .bottom-cta { transition: box-shadow 0.4s ease; }
-          .bottom-cta:hover { box-shadow: 0 0 80px rgba(30, 215, 96,0.08); }
-
-          /* Footer links */
-          .footer-col a { position: relative; display: inline-block; }
-          .footer-col a::after { content: ''; position: absolute; bottom: -2px; left: 0; width: 0; height: 1px; background: #1ed760; transition: width 0.25s ease; }
-          .footer-col a:hover::after { width: 100%; }
+          @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         `}
       </style>
 
       {/* HEADER */}
       <header className="header">
-        <div className="logo">
-          <img src="/logo.svg" alt="Relaxify" style={{ width: 32, height: 32, borderRadius: 9 }} />
-          Relax<span>ify</span>
+        <div className="logo" onClick={onEnter}>
+          <img src="/logo.svg" alt="Relaxify" style={{ width: 26, height: 26, borderRadius: 7 }} />
+          <span className="logo-word">Relax<span>ify</span></span>
         </div>
         <nav className="nav-links">
           <a href="#features">Features</a>
@@ -543,109 +347,100 @@ export default function Landing({ onEnter, onSignIn }) {
       </header>
 
       {/* HERO */}
-      <section className="hero-section section-padding">
+      <section className="hero-section">
         <div className="badge">
-          <Music size={16} />
-          100% Free. No strings attached.
+          <Music size={13} />
+          100% Free &middot; Ad-Free Music
         </div>
         <h1 className="hero-title">
           All your music. <br />
           Zero <span>interruptions.</span>
         </h1>
         <p className="hero-subtitle">
-          Experience a massive library of tracks, real-time charts, and intelligent playlists without ever hearing a single audio ad. Built purely for the love of music.
+          Stream millions of tracks with instant search, time-synced lyrics, and YouTube Music-style Up Next radio — completely ad-free.
         </p>
         <div className="cta-group">
           <button className="cta-btn" onClick={onEnter}>
-            <PlayCircle size={20} />
-            Start Listening Now
+            <PlayCircle size={16} />
+            Start Listening
           </button>
-          <a className="secondary-btn" href="#features">See How It Works</a>
         </div>
       </section>
 
-      {/* STATS (Genuine Social Proof based on YouTube API) */}
+      {/* STATS */}
       <div className="section-padding" style={{ paddingTop: 0, paddingBottom: 0 }}>
-        <div className="stats-container reveal-scale">
-          <div className="stat-item reveal" data-delay="0">
+        <div className="stats-container">
+          <div className="stat-item">
             <div className="stat-number">100M+</div>
-            <div className="stat-label">Tracks Available</div>
+            <div className="stat-label">Tracks</div>
           </div>
-          <div className="stat-item reveal" data-delay="100">
+          <div className="stat-item">
             <div className="stat-number">0</div>
-            <div className="stat-label">Audio Ads Played</div>
+            <div className="stat-label">Audio Ads</div>
           </div>
-          <div className="stat-item reveal" data-delay="200">
-            <div className="stat-number">$0</div>
-            <div className="stat-label">Subscription Cost</div>
+          <div className="stat-item">
+            <div className="stat-number">Hi-Fi</div>
+            <div className="stat-label">Clean Audio</div>
           </div>
         </div>
       </div>
 
       {/* FEATURES */}
       <section id="features" className="section-padding">
-        <h2 className="section-title reveal">Everything you need to vibe.</h2>
-        <p className="section-subtitle reveal" data-delay="100">We stripped away the clutter and the paywalls to give you exactly what you want: a pure, uninterrupted music interface.</p>
-        
+        <h2 className="section-title">Everything you need to vibe.</h2>
+        <p className="section-subtitle">
+          Built for instant playback, synced lyrics, and seamless listening on both mobile and desktop.
+        </p>
+
         <div className="features-grid">
-          {[
-            { Icon: Flame, title: 'Trending Real-Time', desc: 'Stay ahead of the curve with constantly updating charts and viral hits from around the globe.' },
-            { Icon: Zap, title: 'Lightning Search', desc: 'Find any track, album, or artist instantly with our highly optimized search engine.' },
-            { Icon: ListMusic, title: 'Smart Playlists', desc: 'Discover perfectly curated playlists and continuous mixes for whatever mood you are in.' },
-            { Icon: AudioLines, title: 'Clean Audio Interface', desc: 'A beautiful, dark-mode focused player designed to get out of the way of your listening.' },
-            { Icon: MonitorSmartphone, title: 'Works Everywhere', desc: 'No installations required. Access your music directly from any modern web browser.' },
-            { Icon: Ban, title: 'Zero Ads Forever', desc: 'Enjoy a pure listening experience. No audio ads between songs, no annoying popups.' },
-          ].map(({ Icon, title, desc }, idx) => (
-            <div className="feature-card reveal" key={idx} data-delay={idx * 80}>
+          {FEATURES.map(({ Icon, title, desc }, idx) => (
+            <div className="feature-item" key={idx}>
               <div className="feature-icon-wrapper">
-                <Icon size={28} />
+                <Icon size={20} />
               </div>
-              <h3 className="feature-title">{title}</h3>
-              <p className="feature-desc">{desc}</p>
+              <div>
+                <h3 className="feature-title">{title}</h3>
+                <p className="feature-desc">{desc}</p>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* FAQ SECTION (Updated for authenticity) */}
+      {/* FAQ */}
       <section id="faq" className="section-padding" style={{ background: '#080808' }}>
-        <h2 className="section-title reveal">Frequently Asked Questions</h2>
-        <p className="section-subtitle reveal" data-delay="100">How does it work? Why is it free?</p>
+        <h2 className="section-title">Frequently Asked Questions</h2>
+        <p className="section-subtitle">Quick answers about Relaxify Web &amp; Android.</p>
 
         <div className="faq-grid">
-          <div className="faq-item reveal-left" data-delay="0">
-            <div className="faq-question">Is Relaxify actually free without ads?</div>
-            <div className="faq-answer">Yes! Relaxify is a completely free wrapper interface. By utilizing public APIs, we provide a clean, ad-free environment to stream music without injecting our own audio interruptions or paywalls.</div>
-          </div>
-          <div className="faq-item reveal-left" data-delay="120">
-            <div className="faq-question">Do I need to create an account?</div>
-            <div className="faq-answer">Absolutely not. We believe in getting you straight to the music. Just click "Start Listening" and jump right in with zero signup friction.</div>
-          </div>
-          <div className="faq-item reveal-left" data-delay="240">
-            <div className="faq-question">Where does the music library come from?</div>
-            <div className="faq-answer">Relaxify is powered by YouTube's massive content ecosystem. This ensures you have access to official tracks, live performances, covers, and remixes that you won't find anywhere else.</div>
-          </div>
+          {FAQS.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div
+                className={`faq-item${isOpen ? ' open' : ''}`}
+                key={idx}
+                onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+              >
+                <div className="faq-q-row">
+                  <div className="faq-question">{item.q}</div>
+                  <ChevronDown size={17} className="faq-chevron" />
+                </div>
+                {isOpen && <div className="faq-answer">{item.a}</div>}
+              </div>
+            );
+          })}
         </div>
       </section>
-
-      {/* BOTTOM CTA */}
-      <div className="bottom-cta reveal-scale">
-        <h2 className="section-title" style={{ marginBottom: '1.5rem' }}>Ready to change how you listen?</h2>
-        <p className="section-subtitle" style={{ color: '#fff', marginBottom: '2rem' }}>Experience the internet's largest music catalog without the hassle.</p>
-        <button className="cta-btn" onClick={onEnter}>
-          Open Web Player Now
-        </button>
-      </div>
 
       {/* FOOTER */}
       <footer className="footer">
         <div className="footer-grid">
           <div className="footer-brand">
-            <div className="logo" style={{ fontSize: '1.25rem' }}>
-              <img src="/logo.svg" alt="Relaxify" style={{ width: 26, height: 26, borderRadius: 7 }} />
-              Relax<span>ify</span>
+            <div className="logo" style={{ fontSize: '1.15rem' }} onClick={onEnter}>
+              <img src="/logo.svg" alt="Relaxify" style={{ width: 24, height: 24, borderRadius: 7 }} />
+              <span className="logo-word">Relax<span>ify</span></span>
             </div>
-            <p>A pure, ad-free music streaming interface. Built for true music lovers who demand a better experience without the paywalls.</p>
+            <p>A fast, ad-free music streaming experience for Web and Android with synced lyrics and smart Up Next radio.</p>
           </div>
 
           <div className="footer-col">
@@ -660,25 +455,16 @@ export default function Landing({ onEnter, onSignIn }) {
           <div className="footer-col">
             <h4>Project</h4>
             <ul>
-              <li><a href="#">About</a></li>
-              <li><a href="#">Source Code</a></li>
-              <li><a href="#">Report an Issue</a></li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
-            <h4>Legal</h4>
-            <ul>
-              <li><a href="#">Terms of Use</a></li>
-              <li><a href="#">Privacy Policy</a></li>
-              <li><a href="#">DMCA Disclaimer</a></li>
+              <li><a href="https://github.com/NitinPrakash2/Music" target="_blank" rel="noreferrer">Source Code (GitHub)</a></li>
+              <li><a href={`${API}/api-docs/`} target="_blank" rel="noreferrer">API Docs (Swagger)</a></li>
+              <li><a href="https://github.com/NitinPrakash2/Music/issues" target="_blank" rel="noreferrer">Report an Issue</a></li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>&copy; {new Date().getFullYear()} Relaxify. A free, independent project.</span>
-          <span>Made By Nitin ❤️ for music.</span>
+          <span>&copy; {new Date().getFullYear()} Relaxify.</span>
+          <span>Made by Nitin Prakash for music lovers.</span>
         </div>
       </footer>
     </>

@@ -48,7 +48,7 @@ const resolveAudioUrl = (url) => {
       '--no-warnings',
       '--no-check-certificates',
       '--extractor-retries', '3',
-      '-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best',
+      '-f', 'bestaudio[ext=m4a]/best[ext=mp4]/bestaudio[ext=webm]/bestaudio/best',
       '--print', '%(ext)s',
       '--print', '%(url)s',
     ];

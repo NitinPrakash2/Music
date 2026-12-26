@@ -47,7 +47,9 @@ export default function TrendsPage({ onPlayTrack, activeItem, isPlaying, liked, 
     <div className="collection-page">
       <div className="collection-hero">
         <div className="collection-hero-left">
-          <Flame size={22} color="#1ed760" fill="#1ed760" style={{ flexShrink: 0 }} />
+          <div className="collection-icon-glass">
+            <Flame size={20} color="#ffffff" />
+          </div>
           <div className="collection-meta">
             <h1 className="collection-title">Trending Charts</h1>
             <p className="collection-sub">{TABS.find(t => t.key === tab)?.label} · {songs.length} tracks</p>
@@ -98,7 +100,7 @@ export default function TrendsPage({ onPlayTrack, activeItem, isPlaying, liked, 
                 className={`collection-row${active ? ' active' : ''}`}
                 onClick={() => onPlayTrack(song, songs)}
               >
-                <span className="collection-row-num" style={{ color: idx < 3 && !active ? '#1ed760' : undefined }}>
+                <span className="collection-row-num" style={{ color: idx < 3 && !active ? '#ffffff' : undefined, fontWeight: idx < 3 ? 700 : undefined }}>
                   {active && isPlaying ? <AudioLines size={15} /> : idx + 1}
                 </span>
                 <img src={song.thumbnail} alt="" className="collection-row-thumb" />

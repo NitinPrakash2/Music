@@ -94,14 +94,8 @@ export default function TrackMenu({ item, onClose, onToggleLike, liked, anchorRe
         }} />
 
         {/* Sheet */}
-        <div ref={menuRef} onClick={e => e.stopPropagation()} style={{
+        <div ref={menuRef} className="rx-track-sheet" onClick={e => e.stopPropagation()} style={{
           position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 2001,
-          background: 'rgba(28,28,32,0.75)',
-          backdropFilter: 'saturate(180%) blur(40px)',
-          WebkitBackdropFilter: 'saturate(180%) blur(40px)',
-          borderRadius: '20px 20px 0 0',
-          boxShadow: '0 -1px 0 rgba(255,255,255,0.1), 0 -24px 80px rgba(0,0,0,0.5)',
-          animation: 'rx-up 0.34s cubic-bezier(0.22,1,0.36,1)',
           paddingBottom: 'max(env(safe-area-inset-bottom,0px), 16px)',
         }}>
 

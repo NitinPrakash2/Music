@@ -45,7 +45,9 @@ export default function LikedPage({ onPlayTrack, activeItem, isPlaying, liked, o
     <div className="collection-page">
       <div className="collection-hero">
         <div className="collection-hero-left">
-          <Heart size={22} color="#1ed760" fill="#1ed760" style={{ flexShrink: 0 }} />
+          <div className="collection-icon-glass">
+            <Heart size={20} color="#ffffff" />
+          </div>
           <div className="collection-meta">
             <h1 className="collection-title">Liked Songs</h1>
             <p className="collection-sub">{songs.length} song{songs.length !== 1 ? 's' : ''}</p>

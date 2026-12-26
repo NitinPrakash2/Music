@@ -1,0 +1,994 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   iOS 26 LIQUID GLASS — Crystal-Clear Dark Optical Refraction System
+   Deep transparent crystal (never milky white), crisp specular meniscus,
+   subtle chromatic prism edge, and real-time pointer caustic refraction.
+═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --lg-blur: 22px;
+  --lg-sat: 210%;
+}
+
+/* Shared Optical Glass Layer */
+body .header-btn,
+body .cta-btn,
+body .back-btn,
+body .submit-btn,
+body .topbar-icon-btn,
+body .topbar-search-btn,
+body .np-icon-btn,
+body .np-close,
+body .np-btn-sm,
+body .np-btn-md,
+body .np-btn-play,
+body .np-vol-btn,
+body .hero-play-btn,
+body .hero-like-btn,
+body .hero-nav-btn,
+body .collection-back-btn,
+body .collection-play-btn,
+body .collection-pill-btn,
+body .refresh-btn,
+body .search-page-bar button,
+body .playlist-error button,
+body .home-error button,
+body .suggest-bar-btn {
+  overflow: hidden;
+  isolation: isolate;
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) contrast(1.06);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) contrast(1.06);
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background 0.25s ease,
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    color 0.2s ease;
+}
+
+/* Keep relative positioning for non-absolute/fixed buttons */
+body .header-btn,
+body .cta-btn,
+body .back-btn,
+body .submit-btn,
+body .topbar-icon-btn,
+body .topbar-search-btn,
+body .np-icon-btn,
+body .np-close,
+body .np-btn-sm,
+body .np-btn-md,
+body .np-btn-play,
+body .np-vol-btn,
+body .hero-play-btn,
+body .hero-like-btn,
+body .collection-back-btn,
+body .collection-play-btn,
+body .collection-pill-btn,
+body .refresh-btn,
+body .search-page-bar button,
+body .playlist-error button,
+body .home-error button,
+body .suggest-bar-btn {
+  position: relative;
+}
+
+/* Real-time pointer/touch caustic refraction (subtle, never milky) */
+body .header-btn::before,
+body .cta-btn::before,
+body .back-btn::before,
+body .submit-btn::before,
+body .topbar-icon-btn::before,
+body .topbar-search-btn::before,
+body .np-icon-btn::before,
+body .np-close::before,
+body .np-btn-sm::before,
+body .np-btn-md::before,
+body .np-btn-play::before,
+body .np-vol-btn::before,
+body .hero-play-btn::before,
+body .hero-like-btn::before,
+body .hero-nav-btn::before,
+body .collection-back-btn::before,
+body .collection-play-btn::before,
+body .collection-pill-btn::before,
+body .refresh-btn::before,
+body .search-page-bar button::before,
+body .playlist-error button::before,
+body .home-error button::before,
+body .suggest-bar-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 120px at var(--lg-x, 28%) var(--lg-y, 18%),
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(160, 255, 210, 0.04) 45%,
+    transparent 75%
+  );
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.25s ease;
+}
+
+/* Chromatic iOS Specular Rim (razor-thin optical edge refraction) */
+body .header-btn::after,
+body .cta-btn::after,
+body .back-btn::after,
+body .submit-btn::after,
+body .topbar-icon-btn::after,
+body .topbar-search-btn::after,
+body .np-icon-btn::after,
+body .np-close::after,
+body .np-btn-sm::after,
+body .np-btn-md::after,
+body .np-btn-play::after,
+body .np-vol-btn::after,
+body .hero-play-btn::after,
+body .hero-like-btn::after,
+body .hero-nav-btn::after,
+body .collection-back-btn::after,
+body .collection-play-btn::after,
+body .collection-pill-btn::after,
+body .refresh-btn::after,
+body .search-page-bar button::after,
+body .playlist-error button::after,
+body .home-error button::after,
+body .suggest-bar-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.05) 35%,
+    rgba(110, 231, 183, 0.12) 68%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Keep icons and labels above glass layers */
+body .header-btn > *,
+body .cta-btn > *,
+body .back-btn > *,
+body .submit-btn > *,
+body .topbar-icon-btn > *,
+body .topbar-search-btn > *,
+body .np-icon-btn > *,
+body .np-close > *,
+body .np-btn-sm > *,
+body .np-btn-md > *,
+body .np-btn-play > *,
+body .np-vol-btn > *,
+body .hero-play-btn > *,
+body .hero-like-btn > *,
+body .hero-nav-btn > *,
+body .collection-back-btn > *,
+body .collection-play-btn > *,
+body .collection-pill-btn > *,
+body .refresh-btn > *,
+body .search-page-bar button > *,
+body .playlist-error button > *,
+body .home-error button > *,
+body .suggest-bar-btn > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* ── CRYSTAL DARK LIQUID GLASS (Secondary / Navigation / Icon Buttons) ── */
+body .header-btn,
+body .back-btn,
+body .topbar-icon-btn,
+body .np-icon-btn,
+body .np-close,
+body .np-btn-sm,
+body .np-btn-md,
+body .np-vol-btn,
+body .hero-like-btn,
+body .hero-nav-btn,
+body .collection-back-btn,
+body .collection-pill-btn,
+body .refresh-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f4f4f5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 6px 20px rgba(0, 0, 0, 0.38);
+}
+
+body .header-btn:hover,
+body .back-btn:hover,
+body .topbar-icon-btn:hover,
+body .np-icon-btn:hover,
+body .np-close:hover,
+body .np-btn-sm:hover,
+body .np-btn-md:hover,
+body .np-vol-btn:hover,
+body .hero-like-btn:hover,
+body .hero-nav-btn:hover,
+body .collection-back-btn:hover,
+body .collection-pill-btn:hover,
+body .refresh-btn:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+body .header-btn:hover::before,
+body .back-btn:hover::before,
+body .topbar-icon-btn:hover::before,
+body .np-icon-btn:hover::before,
+body .np-close:hover::before,
+body .np-btn-sm:hover::before,
+body .np-btn-md:hover::before,
+body .hero-like-btn:hover::before,
+body .hero-nav-btn:hover::before,
+body .collection-back-btn:hover::before,
+body .collection-pill-btn:hover::before,
+body .refresh-btn:hover::before {
+  opacity: 1;
+}
+
+/* Active / Liked / Toggled States — Always Crisp White Icon for Legibility */
+body .np-icon-btn.active,
+body .hero-like-btn.liked,
+body .collection-pill-btn.active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* ── OBSIDIAN-CRYSTAL LIQUID GLASS (Primary CTA & Action Buttons) ── */
+body .cta-btn,
+body .submit-btn,
+body .collection-play-btn,
+body .topbar-search-btn,
+body .search-page-bar button,
+body .playlist-error button,
+body .home-error button,
+body .suggest-bar-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(16, 26, 21, 0.55) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+body .cta-btn:hover,
+body .submit-btn:hover:not(:disabled),
+body .collection-play-btn:hover,
+body .topbar-search-btn:hover:not(:disabled),
+body .search-page-bar button:hover:not(:disabled),
+body .playlist-error button:hover,
+body .home-error button:hover,
+body .suggest-bar-btn:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+body .submit-btn:disabled {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(16, 20, 18, 0.45) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.7);
+  opacity: 0.82;
+  cursor: not-allowed;
+}
+
+body .topbar-search-btn .material-symbols-outlined {
+  color: #ffffff;
+}
+
+/* Crystal Liquid Glass for Hero Play Button */
+body .hero-play-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 8px 24px rgba(0, 0, 0, 0.32);
+}
+body .hero-play-btn:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.1) 100%
+  );
+}
+
+/* Crystal Frosted Liquid Glass for Now-Playing Play Button */
+body .np-btn-play {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(24px) saturate(210%);
+  -webkit-backdrop-filter: blur(24px) saturate(210%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 10px 28px rgba(0, 0, 0, 0.42);
+}
+body .np-btn-play:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.11) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 12px 32px rgba(0, 0, 0, 0.48);
+}
+body .np-btn-play .material-symbols-outlined {
+  color: #ffffff;
+}
+body .np-btn-play::after {
+  display: none;
+}
+
+/* Frosted Liquid Glass for Hero Thumbnail Center Play Button */
+body .hero-slide-thumb-play {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  backdrop-filter: blur(20px) saturate(210%);
+  -webkit-backdrop-filter: blur(20px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+body .hero-slide-thumb-play svg {
+  fill: #ffffff;
+  stroke: #ffffff;
+}
+
+/* Tactile iOS Liquid Squish on Press */
+body .header-btn:active,
+body .cta-btn:active,
+body .back-btn:active,
+body .submit-btn:active:not(:disabled),
+body .topbar-icon-btn:active,
+body .topbar-search-btn:active:not(:disabled),
+body .np-icon-btn:active,
+body .np-close:active,
+body .np-btn-sm:active,
+body .np-btn-md:active,
+body .np-btn-play:active:not(:disabled),
+body .hero-play-btn:active,
+body .hero-like-btn:active,
+body .collection-back-btn:active,
+body .collection-play-btn:active,
+body .collection-pill-btn:active,
+body .refresh-btn:active:not(:disabled),
+body .suggest-bar-btn:active {
+  transform: scale(0.94);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SOUND BAR / VOLUME POPUP — Neutral iOS Control Center Frosted Glass
+═══════════════════════════════════════════════════════════════════════ */
+body .np-vol-popup {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 32, 36, 0.56) 0%,
+    rgba(16, 18, 22, 0.46) 100%
+  );
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 14px 36px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  isolation: isolate;
+  transform-origin: top center;
+  animation: iosVolPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+body .np-vol-popup::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 90% 45% at var(--lg-x, 50%) var(--lg-y, 18%),
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 55%,
+    transparent 80%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+body .np-vol-popup::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.05) 45%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+
+body .np-vol-popup > * {
+  position: relative;
+  z-index: 2;
+}
+
+body .np-vol-pct {
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOBAL iOS SPRING ANIMATIONS — Sheets, Modals, Cards, Rows & Popovers
+═══════════════════════════════════════════════════════════════════════ */
+@keyframes iosVolPop {
+  0%   { opacity: 0; transform: translateX(-50%) scale(0.76) translateY(-10px); }
+  65%  { opacity: 1; transform: translateX(-50%) scale(1.03) translateY(1px); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); }
+}
+
+@keyframes iosSpringUp {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.975); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes iosPopIn {
+  0%   { opacity: 0; transform: scale(0.92) translateY(-6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Now Playing Sheet & Overlay */
+body .np-overlay {
+  animation: overlay-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+body .np-card {
+  animation: card-up 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform, opacity;
+}
+body .np-card.closing {
+  animation: card-down 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+@media (max-width: 640px) {
+  body .np-card {
+    animation: card-up-mobile 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  body .np-card.closing {
+    animation: card-down-mobile 0.32s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  }
+}
+
+/* Popovers & Dropdown Menus */
+body .topbar-recent-searches,
+body .np-sleep-menu,
+body .track-menu-dropdown {
+  animation: iosPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top right;
+}
+
+/* Move .topbar backdrop-filter to ::before so child dropdowns/buttons can blur page content in Chromium */
+body .topbar {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+body .topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgba(18, 19, 20, 0.72);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  pointer-events: none;
+  transition: background 0.35s ease;
+}
+body .topbar.scrolled::before {
+  background: rgba(14, 15, 18, 0.88);
+}
+
+body .topbar-search-pill {
+  backdrop-filter: blur(22px) saturate(200%);
+  -webkit-backdrop-filter: blur(22px) saturate(200%);
+}
+body .topbar-search-pill.focused svg {
+  color: #ffffff !important;
+}
+
+body .topbar-account-card {
+  background: linear-gradient(180deg, rgba(24, 26, 30, 0.68) 0%, rgba(14, 16, 20, 0.62) 100%);
+  backdrop-filter: blur(30px) saturate(210%);
+  -webkit-backdrop-filter: blur(30px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+body .topbar-account-pill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(22px) saturate(210%);
+  -webkit-backdrop-filter: blur(22px) saturate(210%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease;
+}
+
+body .topbar-account-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 70px at var(--lg-x, 35%) var(--lg-y, 20%),
+    rgba(255, 255, 255, 0.18) 0%,
+    transparent 75%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+body .topbar-account-pill > * {
+  position: relative;
+  z-index: 1;
+}
+
+body .topbar-account-pill:active {
+  transform: scale(0.95);
+}
+
+body .topbar-account-avatar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* Tactile iOS Spring Feedback on Cards, Rows & Nav Items */
+body .home-card,
+body .artist-card,
+body .genre-card,
+body .track-row,
+body .collection-row,
+body .sb-item,
+body .drawer-item {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.25s ease;
+}
+
+body .home-card:active,
+body .artist-card:active,
+body .genre-card:active,
+body .track-row:active,
+body .collection-row:active {
+  transform: scale(0.975);
+}
+
+/* Smooth Page & Section Entrances */
+body .home-section,
+body .collection-page,
+body .search-page,
+body .account-page {
+  animation: iosSpringUp 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Mini Player iOS Spring */
+body .mini-player {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.25s ease,
+    box-shadow 0.25s ease;
+}
+body .mini-player:active {
+  transform: scale(0.985);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SLEEP TIMER, UP NEXT QUEUE & TRACK MENU SHEETS — iOS Frosted Glass
+═══════════════════════════════════════════════════════════════════════ */
+body .np-sleep-sheet,
+body .rx-track-sheet {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(16, 18, 22, 0.44) 100%
+  );
+  backdrop-filter: blur(28px) saturate(220%) contrast(1.06);
+  -webkit-backdrop-filter: blur(28px) saturate(220%) contrast(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 -12px 48px rgba(0, 0, 0, 0.52);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+body .np-sleep-sheet {
+  position: relative;
+  animation: iosSpringUp 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body .rx-track-sheet {
+  border-radius: 24px 24px 0 0;
+  border-bottom: none;
+  animation: card-up-mobile 0.42s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+body .np-sleep-sheet::before,
+body .rx-track-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 180px at var(--lg-x, 50%) var(--lg-y, 12%),
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(var(--np-rgb, 30, 215, 96), 0.06) 50%,
+    transparent 80%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+body .np-sleep-sheet > *,
+body .rx-track-sheet > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Sleep Timer Buttons — Frosted Liquid Glass */
+body .np-sleep-chip,
+body .np-sleep-step,
+body .np-sleep-back,
+body .np-sleep-off {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(16px) saturate(200%);
+  -webkit-backdrop-filter: blur(16px) saturate(200%);
+  color: rgba(255, 255, 255, 0.88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease;
+}
+
+body .np-sleep-chip.active {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--np-rgb, 30, 215, 96), 0.34) 0%,
+    rgba(var(--np-rgb, 30, 215, 96), 0.14) 100%
+  );
+  border-color: rgba(var(--np-rgb, 30, 215, 96), 0.55);
+  color: #ffffff;
+}
+
+body .np-sleep-save {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--np-rgb, 30, 215, 96), 0.82) 0%,
+    rgba(var(--np-rgb2, 22, 156, 70), 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(18px) saturate(210%);
+  -webkit-backdrop-filter: blur(18px) saturate(210%);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 22px rgba(0, 0, 0, 0.35);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+}
+
+body .np-sleep-chip:active,
+body .np-sleep-step:active,
+body .np-sleep-save:active,
+body .np-sleep-off:active,
+body .np-sleep-back:active {
+  transform: scale(0.94);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TRENDING HERO CAROUSEL, HOME CARDS, PANELS & MINI PLAYER — Frosted Glass
+═══════════════════════════════════════════════════════════════════════ */
+body .hero-slideshow {
+  background: rgba(14, 16, 20, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 20px 50px rgba(0, 0, 0, 0.42);
+  isolation: isolate;
+}
+
+.hero-glass-backdrop {
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(44px) saturate(210%) brightness(0.55);
+  transform: scale(1.12);
+  transition: background-image 0.65s ease;
+  z-index: 0;
+  pointer-events: none;
+}
+
+body .hero-slide-scrim {
+  background:
+    radial-gradient(
+      circle 240px at var(--lg-x, 72%) var(--lg-y, 22%),
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 48%,
+      transparent 75%
+    ),
+    linear-gradient(125deg, rgba(10, 12, 16, 0.34) 0%, rgba(10, 12, 16, 0.16) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+
+body .side-panel,
+body .collection-panel {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(18, 20, 24, 0.52) 100%
+  );
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+body .track-card {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(18, 20, 24, 0.46) 100%
+  );
+  backdrop-filter: blur(22px) saturate(200%);
+  -webkit-backdrop-filter: blur(22px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 26px rgba(0, 0, 0, 0.3);
+}
+body .track-card:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1) 0%,
+    rgba(20, 22, 26, 0.52) 100%
+  );
+}
+body .track-card.active {
+  border-color: rgba(255, 255, 255, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 14px 36px rgba(0, 0, 0, 0.45);
+}
+body .track-card::before {
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.08) 0%, transparent 65%);
+}
+
+body .play-icon {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  backdrop-filter: blur(18px) saturate(200%);
+  -webkit-backdrop-filter: blur(18px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 6px 18px rgba(0, 0, 0, 0.38);
+}
+body .play-icon:hover {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+}
+body .play-icon .material-symbols-outlined {
+  color: #ffffff;
+}
+
+body .player-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(28, 30, 34, 0.68) 0%,
+    rgba(12, 13, 16, 0.78) 100%
+  );
+  backdrop-filter: blur(28px) saturate(210%);
+  -webkit-backdrop-filter: blur(28px) saturate(210%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 -10px 32px rgba(0, 0, 0, 0.45);
+}
+
+body .bar-play {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  backdrop-filter: blur(16px) saturate(200%);
+  -webkit-backdrop-filter: blur(16px) saturate(200%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+body .bar-play .material-symbols-outlined {
+  color: #ffffff;
+}
+
+body .bar-progress {
+  background: rgba(255, 255, 255, 0.12);
+  height: 3px;
+}
+body .bar-progress:hover {
+  height: 5px;
+}
+body .bar-progress-fill {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.65), #ffffff);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SIDEBAR & MOBILE DRAWER — iOS Frosted Liquid Glass
+═══════════════════════════════════════════════════════════════════════ */
+body .rx-glass-drawer,
+body .rx-glass-sidebar {
+  background: linear-gradient(
+    180deg,
+    rgba(28, 30, 34, 0.62) 0%,
+    rgba(14, 16, 20, 0.56) 100%
+  );
+  backdrop-filter: blur(30px) saturate(210%) contrast(1.04);
+  -webkit-backdrop-filter: blur(30px) saturate(210%) contrast(1.04);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.12),
+    16px 0 48px rgba(0, 0, 0, 0.45);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   COLLECTION HERO ICON BADGES — iOS Frosted Liquid Glass
+═══════════════════════════════════════════════════════════════════════ */
+.collection-icon-glass,
+body .collection-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px) saturate(210%);
+  -webkit-backdrop-filter: blur(20px) saturate(210%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.collection-icon-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle 36px at 30% 20%,
+    rgba(255, 255, 255, 0.2) 0%,
+    transparent 75%
+  );
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   GLOSSY CRYSTAL LIKE / HEART ICONS — Global Liquid Glass Upgrade
+═══════════════════════════════════════════════════════════════════════ */
+body svg.lucide-heart[fill="#1ed760"] {
+  fill: url(#rx-glossy-heart) !important;
+  stroke: rgba(255, 255, 255, 0.92) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.22)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+}
+body button:hover svg.lucide-heart[fill="#1ed760"] {
+  transform: scale(1.14);
+  filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.34)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+
+
+
+
+

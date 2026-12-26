@@ -49,17 +49,15 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
       )}
 
       {/* Drawer */}
-      <div style={{
+      <div className="rx-glass-drawer" style={{
         position: 'fixed', top: 0, left: 0, bottom: 0,
         width: 300, maxWidth: '85vw',
-        background: '#1b1d1e',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
         zIndex: 150,
         display: 'flex', flexDirection: 'column',
         overflowY: 'auto', overflowX: 'hidden',
         scrollbarWidth: 'none',
         transform: open ? 'translateX(0)' : 'translateX(-100%)',
-        transition: 'transform 0.32s cubic-bezier(0.22,1,0.36,1)',
+        transition: 'transform 0.38s cubic-bezier(0.32, 0.72, 0, 1)',
         fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
       }}>
 
@@ -69,7 +67,7 @@ export default function MobileDrawer({ open, onClose, user, liked, navigate, onL
             <img src="/logo.svg" alt="Relaxify" style={{ width: 28, height: 28, borderRadius: 8 }} />
             <span style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>Relax<span style={{ color: '#1ed760' }}>ify</span></span>
           </div>
-          <button onClick={onClose} style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', cursor: 'pointer' }}>
+          <button className="np-close" onClick={onClose} style={{ width: 34, height: 34, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
             <X size={18} />
           </button>
         </div>

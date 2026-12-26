@@ -31,7 +31,7 @@ export default function Sidebar({ user, liked, onPlayTrack, activeItem, isPlayin
   const likedCount = Object.values(liked).filter(Boolean).length
 
   const S = {
-    sidebar: { width: 240, height: '100%', flexShrink: 0, background: '#1b1d1e', borderRight: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif" },
+    sidebar: { width: 240, height: '100%', flexShrink: 0, display: 'flex', flexDirection: 'column', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'none', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif" },
     logoBar: { height: 74, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 22px', cursor: 'pointer', marginBottom: 4 },
     section: { padding: '16px 22px 8px', fontSize: 12, fontWeight: 700, color: '#9ca3af', letterSpacing: '0.02em' },
     navItem: (active) => ({ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 22px', margin: '2px 0', cursor: 'pointer', fontSize: 14, fontWeight: active ? 700 : 500, color: active ? '#1ed760' : '#a1a1aa', background: 'transparent', border: 'none', transition: 'color 0.18s ease' }),
@@ -47,7 +47,7 @@ export default function Sidebar({ user, liked, onPlayTrack, activeItem, isPlayin
   }
 
   return (
-    <div style={S.sidebar}>
+    <div className="rx-glass-sidebar" style={S.sidebar}>
       <div style={S.logoBar} onClick={() => navigate('/')}>
         <img src="/logo.svg" alt="Relaxify" style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0 }} />
         <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.5px' }}>

@@ -1,22 +1,21 @@
 import { useState } from 'react'
-import { Eye, EyeOff, UserCog, AlertCircle, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Eye, EyeOff, UserCog, AlertCircle, CheckCircle2, AlertTriangle, ShieldCheck, Loader2 } from 'lucide-react'
 import { apiFetch } from './api'
 
 function EyeBtn({ show, onToggle }) {
   return (
-    <button type="button" onClick={onToggle} style={{
-      position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-      background: 'none', border: 'none', cursor: 'pointer', color: '#555',
-      display: 'flex', alignItems: 'center', padding: 4, borderRadius: 6, transition: 'color 0.15s'
-    }}
-      onMouseEnter={e => e.currentTarget.style.color = '#1ed760'}
-      onMouseLeave={e => e.currentTarget.style.color = '#555'}>
-      {show ? <EyeOff size={18} /> : <Eye size={18} />}
+    <button
+      type="button"
+      onClick={onToggle}
+      className="account-eye-btn"
+      aria-label={show ? 'Hide password' : 'Show password'}
+    >
+      {show ? <EyeOff size={17} /> : <Eye size={17} />}
     </button>
   )
 }
 
-export default function AccountPage({ user, navigate, onLogout }) {
+export default function AccountPage({ user, onLogout }) {
   const [form, setForm] = useState({ name: user?.name || '', currentPassword: '', newPassword: '', confirmPassword: '' })
   const [show, setShow] = useState({ current: false, new: false, confirm: false })
   const [msg, setMsg] = useState({ text: '', error: false })
@@ -34,25 +33,35 @@ export default function AccountPage({ user, navigate, onLogout }) {
     e.preventDefault()
     setMsg({ text: '', error: false })
     if (!form.currentPassword) return setMsg({ text: 'Current password is required', error: true })
-    if (form.newPassword && form.newPassword.length < 6)
+    if (form.newPassword && form.newPassword.length < 6) {
       return setMsg({ text: 'New password must be at least 6 characters', error: true })
-    if (form.newPassword && form.newPassword !== form.confirmPassword)
+    }
+    if (form.newPassword && form.newPassword !== form.confirmPassword) {
       return setMsg({ text: 'New passwords do not match', error: true })
+    }
     setLoading(true)
     try {
       const res = await apiFetch('/api/auth/update', {
         method: 'PUT',
-        body: JSON.stringify({ name: form.name, currentPassword: form.currentPassword, newPassword: form.newPassword || undefined })
+        body: JSON.stringify({
+          name: form.name.trim() || user?.name,
+          currentPassword: form.currentPassword,
+          newPassword: form.newPassword || undefined,
+        }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
+      if (!res.ok) throw new Error(data.error || 'Failed to update account')
       localStorage.setItem('rx_user', JSON.stringify(data.user))
-      setMsg({ text: 'Account updated successfully!', error: false })
-      setForm(f => ({ ...f, currentPassword: '', newPassword: '', confirmPassword: '' }))
+      setMsg({
+        text: form.newPassword ? 'Profile & password updated successfully!' : 'Profile updated successfully!',
+        error: false,
+      })
+      setForm(f => ({ ...f, name: data.user?.name || f.name, currentPassword: '', newPassword: '', confirmPassword: '' }))
     } catch (err) {
       setMsg({ text: err.message, error: true })
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const handleDelete = async () => {
@@ -62,169 +71,391 @@ export default function AccountPage({ user, navigate, onLogout }) {
     try {
       const res = await apiFetch('/api/auth/delete', {
         method: 'DELETE',
-        body: JSON.stringify({ password: deletePassword })
+        body: JSON.stringify({ password: deletePassword }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error)
+      if (!res.ok) throw new Error(data.error || 'Failed to delete account')
       onLogout()
     } catch (err) {
       setDeleteMsg({ text: err.message, error: true })
+    } finally {
+      setDeleteLoading(false)
     }
-    setDeleteLoading(false)
   }
 
-  const P = {
-    page: { width: '100%', maxWidth: 600 },
-    header: { display: 'flex', alignItems: 'center', gap: 16, marginBottom: 40, paddingBottom: 24, borderBottom: '1px solid #1a1a1a' },
-    backBtn: { width: 40, height: 40, borderRadius: '50%', background: '#1a1a1a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#888', cursor: 'pointer', border: 'none', transition: 'all 0.15s', flexShrink: 0 },
-    card: { background: '#111', border: '1px solid #1e1e1e', borderRadius: 16, padding: '28px', marginBottom: 20 },
-    cardTitle: { fontSize: 16, fontWeight: 700, color: '#fff', marginBottom: 20, display: 'flex', alignItems: 'center', gap: 8 },
-    label: { fontSize: 12, fontWeight: 600, color: '#666', display: 'block', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' },
-    fieldWrap: { position: 'relative', marginBottom: 16 },
-    input: { width: '100%', padding: '11px 40px 11px 14px', borderRadius: 10, background: '#0d0d0d', border: '1px solid #2a2a2a', color: '#e5e5e5', fontSize: 14, outline: 'none', boxSizing: 'border-box', fontFamily: 'inherit', transition: 'border-color 0.2s' },
-    saveBtn: { padding: '12px 28px', borderRadius: 10, border: 'none', background: '#1ed760', color: '#0a0a0a', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s' },
-    msg: (error) => ({ fontSize: 13, padding: '10px 14px', borderRadius: 8, marginBottom: 16, background: error ? 'rgba(248,113,113,0.08)' : 'rgba(74,222,128,0.08)', color: error ? '#f87171' : '#4ade80', border: `1px solid ${error ? 'rgba(248,113,113,0.2)' : 'rgba(74,222,128,0.2)'}`, display: 'flex', alignItems: 'center', gap: 8 }),
-    dangerCard: { background: 'rgba(248,113,113,0.04)', border: '1px solid rgba(248,113,113,0.15)', borderRadius: 16, padding: '28px' },
-    dangerTitle: { fontSize: 16, fontWeight: 700, color: '#f87171', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 },
-    dangerDesc: { fontSize: 13, color: '#666', marginBottom: 20, lineHeight: 1.6 },
-    deleteBtn: { padding: '12px 28px', borderRadius: 10, border: '1px solid rgba(248,113,113,0.4)', background: 'rgba(248,113,113,0.08)', color: '#f87171', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.2s' },
-    avatar: { width: 56, height: 56, borderRadius: '50%', background: 'linear-gradient(135deg,#1ed760,#169c46)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, color: '#0a0a0a', flexShrink: 0 },
-    divider: { height: 1, background: '#1a1a1a', margin: '20px 0' },
-    sectionLabel: { fontSize: 11, fontWeight: 700, color: '#3a3a3a', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 16 },
-  }
-
-  const inputStyle = (borderColor = '#2a2a2a') => ({ ...P.input, borderColor })
+  const newPassValid = !form.newPassword || form.newPassword.length >= 6
+  const passwordsMatch = Boolean(form.newPassword && form.confirmPassword && form.newPassword === form.confirmPassword)
+  const passwordsMismatch = Boolean(form.newPassword && form.confirmPassword && form.newPassword !== form.confirmPassword)
 
   return (
-    <div style={P.page}>
-      <div style={P.header}>
-        <div style={P.avatar}>{user?.name?.[0]?.toUpperCase()}</div>
-        <div>
-          <h1 style={{ fontSize: 28, fontWeight: 800, color: '#fff' }}>My Account</h1>
-          <p style={{ fontSize: 13, color: '#555', marginTop: 4 }}>{user?.email}</p>
+    <div className="account-page">
+      <style>{`
+        .account-page {
+          width: 100%;
+          max-width: 600px;
+          padding-bottom: 96px;
+        }
+        .account-header {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          margin-bottom: 24px;
+          padding-bottom: 18px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .account-avatar {
+          width: 52px;
+          height: 52px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #1ed760, #169c46);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 20px;
+          font-weight: 800;
+          color: #05190d;
+          flex-shrink: 0;
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 20px rgba(0,0,0,0.35);
+        }
+        .account-title {
+          font-size: 24px;
+          font-weight: 800;
+          color: #ffffff;
+          letter-spacing: -0.02em;
+          margin: 0;
+        }
+        .account-email {
+          font-size: 13px;
+          color: #a1a1aa;
+          margin: 3px 0 0;
+          word-break: break-all;
+        }
+        .account-card,
+        .account-danger-card {
+          position: relative;
+          overflow: hidden;
+          border-radius: 20px;
+          padding: 22px;
+          margin-bottom: 18px;
+          backdrop-filter: blur(24px) saturate(200%);
+          -webkit-backdrop-filter: blur(24px) saturate(200%);
+          animation: iosSpringUp 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .account-card {
+          background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(16, 18, 22, 0.52) 100%);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 36px rgba(0, 0, 0, 0.35);
+        }
+        .account-danger-card {
+          background: linear-gradient(180deg, rgba(248, 113, 113, 0.08) 0%, rgba(28, 14, 16, 0.52) 100%);
+          border: 1px solid rgba(248, 113, 113, 0.2);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 36px rgba(0, 0, 0, 0.35);
+        }
+        .account-card-title {
+          font-size: 15px;
+          font-weight: 700;
+          color: #ffffff;
+          margin-bottom: 18px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .account-danger-title {
+          font-size: 15px;
+          font-weight: 700;
+          color: #fca5a5;
+          margin-bottom: 8px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .account-danger-desc {
+          font-size: 12.5px;
+          color: #a1a1aa;
+          margin-bottom: 16px;
+          line-height: 1.55;
+        }
+        .account-divider {
+          height: 1px;
+          background: rgba(255, 255, 255, 0.07);
+          margin: 18px 0 16px;
+        }
+        .account-section-label {
+          font-size: 11px;
+          font-weight: 700;
+          color: #a1a1aa;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+          margin-bottom: 14px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .account-label {
+          font-size: 11.5px;
+          font-weight: 600;
+          color: #a1a1aa;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 6px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+        }
+        .account-field {
+          position: relative;
+          margin-bottom: 14px;
+        }
+        .account-input {
+          width: 100%;
+          padding: 11px 40px 11px 13px;
+          border-radius: 12px;
+          background: rgba(0, 0, 0, 0.35);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #ffffff;
+          font-size: 13.5px;
+          outline: none;
+          box-sizing: border-box;
+          font-family: inherit;
+          transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+        .account-input::placeholder { color: #52525b; }
+        .account-input:focus {
+          border-color: rgba(30, 215, 96, 0.6);
+          background: rgba(0, 0, 0, 0.55);
+          box-shadow: 0 0 0 3px rgba(30, 215, 96, 0.12);
+        }
+        .account-input:-webkit-autofill,
+        .account-input:-webkit-autofill:hover,
+        .account-input:-webkit-autofill:focus {
+          -webkit-box-shadow: 0 0 0 1000px #0d1114 inset !important;
+          -webkit-text-fill-color: #ffffff !important;
+          caret-color: #ffffff;
+        }
+        .account-eye-btn {
+          position: absolute;
+          right: 10px;
+          top: 50%;
+          transform: translateY(-50%);
+          background: none;
+          border: none;
+          cursor: pointer;
+          color: #71717a;
+          display: flex;
+          align-items: center;
+          padding: 5px;
+          border-radius: 8px;
+          transition: color 0.15s ease;
+        }
+        .account-eye-btn:hover { color: #ffffff; }
+        .account-msg {
+          font-size: 12.5px;
+          padding: 10px 13px;
+          border-radius: 12px;
+          margin-bottom: 14px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          animation: iosPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .account-msg.err {
+          background: rgba(248, 113, 113, 0.12);
+          color: #fca5a5;
+          border: 1px solid rgba(248, 113, 113, 0.25);
+        }
+        .account-msg.ok {
+          background: rgba(30, 215, 96, 0.12);
+          color: #86efac;
+          border: 1px solid rgba(30, 215, 96, 0.28);
+        }
+        .account-save-btn {
+          padding: 11px 22px;
+          border-radius: 12px;
+          font-size: 13.5px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          cursor: pointer;
+        }
+        .account-delete-btn {
+          padding: 11px 22px;
+          border-radius: 12px;
+          font-size: 13.5px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          cursor: pointer;
+          background: linear-gradient(180deg, rgba(248, 113, 113, 0.24) 0%, rgba(185, 28, 28, 0.22) 100%);
+          border: 1px solid rgba(248, 113, 113, 0.38);
+          color: #fecaca;
+          backdrop-filter: blur(18px) saturate(180%);
+          -webkit-backdrop-filter: blur(18px) saturate(180%);
+          box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px rgba(0, 0, 0, 0.3);
+          transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, opacity 0.2s ease;
+        }
+        .account-delete-btn:disabled,
+        .account-save-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
+        @media (max-width: 640px) {
+          .account-header { gap: 12px; margin-bottom: 18px; padding-bottom: 14px; }
+          .account-avatar { width: 44px; height: 44px; font-size: 17px; }
+          .account-title { font-size: 20px; }
+          .account-email { font-size: 12px; }
+          .account-card, .account-danger-card { padding: 16px; border-radius: 18px; margin-bottom: 14px; }
+          .account-input { padding: 10px 38px 10px 12px; font-size: 13px; }
+          .account-save-btn, .account-delete-btn { width: 100%; padding: 11px 16px; font-size: 13px; }
+        }
+      `}</style>
+
+      <div className="account-header">
+        <div className="account-avatar">{user?.name?.[0]?.toUpperCase()}</div>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="account-title">My Account</h1>
+          <p className="account-email">{user?.email}</p>
         </div>
       </div>
 
-      {/* Update Profile */}
-      <div style={P.card}>
-        <div style={P.cardTitle}>
-          <UserCog size={20} style={{ color: '#1ed760' }} />
+      {/* Update Profile & Password */}
+      <div className="account-card">
+        <div className="account-card-title">
+          <UserCog size={18} style={{ color: '#1ed760' }} />
           Update Profile
         </div>
 
         {msg.text && (
-          <div style={P.msg(msg.error)}>
-            {msg.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-            {msg.text}
+          <div className={`account-msg ${msg.error ? 'err' : 'ok'}`}>
+            {msg.error ? <AlertCircle size={15} /> : <CheckCircle2 size={15} />}
+            <span>{msg.text}</span>
           </div>
         )}
 
         <form onSubmit={handleSave}>
-          {/* Name */}
-          <label style={P.label}>Display Name</label>
-          <div style={P.fieldWrap}>
-            <input style={inputStyle()} value={form.name}
+          <label className="account-label">Display Name</label>
+          <div className="account-field">
+            <input
+              className="account-input"
+              value={form.name}
               onChange={e => set('name', e.target.value)}
               placeholder="Your name"
-              onFocus={e => e.target.style.borderColor = '#1ed760'}
-              onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
+            />
           </div>
 
-          <div style={P.divider} />
-          <div style={P.sectionLabel}>Change Password</div>
+          <div className="account-divider" />
+          <div className="account-section-label">
+            <ShieldCheck size={14} style={{ color: '#1ed760' }} />
+            Change Password
+          </div>
 
-          {/* Current password */}
-          <label style={P.label}>Current Password <span style={{ color: '#f87171' }}>*</span></label>
-          <div style={P.fieldWrap}>
-            <input style={inputStyle()} type={show.current ? 'text' : 'password'}
+          <label className="account-label">
+            <span>Current Password <span style={{ color: '#f87171' }}>*</span></span>
+          </label>
+          <div className="account-field">
+            <input
+              className="account-input"
+              type={show.current ? 'text' : 'password'}
               value={form.currentPassword}
               onChange={e => set('currentPassword', e.target.value)}
               placeholder="Required to save any changes"
-              onFocus={e => e.target.style.borderColor = '#1ed760'}
-              onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
+            />
             <EyeBtn show={show.current} onToggle={() => toggleShow('current')} />
           </div>
 
-          {/* New password */}
-          <label style={P.label}>New Password <span style={{ color: '#555', fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>(optional)</span></label>
-          <div style={P.fieldWrap}>
-            <input style={inputStyle()} type={show.new ? 'text' : 'password'}
+          <label className="account-label">
+            <span>New Password <span style={{ color: '#71717a', fontWeight: 400, textTransform: 'none' }}>(optional)</span></span>
+            {form.newPassword && (
+              <span style={{ color: newPassValid ? '#86efac' : '#fca5a5', textTransform: 'none', fontWeight: 500 }}>
+                {newPassValid ? '✓ 6+ chars' : 'Min 6 chars'}
+              </span>
+            )}
+          </label>
+          <div className="account-field">
+            <input
+              className="account-input"
+              type={show.new ? 'text' : 'password'}
               value={form.newPassword}
               onChange={e => set('newPassword', e.target.value)}
               placeholder="Min 6 characters"
-              onFocus={e => e.target.style.borderColor = '#1ed760'}
-              onBlur={e => e.target.style.borderColor = '#2a2a2a'} />
+            />
             <EyeBtn show={show.new} onToggle={() => toggleShow('new')} />
           </div>
 
-          {/* Confirm new password — only show if new password has input */}
           {form.newPassword && (
             <>
-              <label style={P.label}>
-                Confirm New Password
-                {form.confirmPassword && form.newPassword !== form.confirmPassword && (
-                  <span style={{ color: '#f87171', marginLeft: 8, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>✗ doesn't match</span>
-                )}
-                {form.confirmPassword && form.newPassword === form.confirmPassword && (
-                  <span style={{ color: '#4ade80', marginLeft: 8, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>✓ matches</span>
-                )}
+              <label className="account-label">
+                <span>Confirm New Password</span>
+                {passwordsMismatch && <span style={{ color: '#fca5a5', textTransform: 'none', fontWeight: 500 }}>✗ Doesn't match</span>}
+                {passwordsMatch && <span style={{ color: '#86efac', textTransform: 'none', fontWeight: 500 }}>✓ Matches</span>}
               </label>
-              <div style={P.fieldWrap}>
-                <input style={inputStyle(form.confirmPassword ? (form.newPassword === form.confirmPassword ? '#4ade80' : '#f87171') : '#2a2a2a')}
+              <div className="account-field">
+                <input
+                  className="account-input"
+                  style={{
+                    borderColor: passwordsMatch
+                      ? 'rgba(74, 222, 128, 0.5)'
+                      : passwordsMismatch
+                        ? 'rgba(248, 113, 113, 0.5)'
+                        : undefined,
+                  }}
                   type={show.confirm ? 'text' : 'password'}
                   value={form.confirmPassword}
                   onChange={e => set('confirmPassword', e.target.value)}
                   placeholder="Re-enter new password"
-                  onFocus={e => e.target.style.borderColor = form.newPassword === form.confirmPassword ? '#4ade80' : '#f87171'}
-                  onBlur={e => e.target.style.borderColor = form.confirmPassword ? (form.newPassword === form.confirmPassword ? '#4ade80' : '#f87171') : '#2a2a2a'} />
+                />
                 <EyeBtn show={show.confirm} onToggle={() => toggleShow('confirm')} />
               </div>
             </>
           )}
 
-          <button type="submit" style={P.saveBtn} disabled={loading}
-            onMouseEnter={e => !loading && (e.currentTarget.style.background = '#f5d470')}
-            onMouseLeave={e => e.currentTarget.style.background = '#1ed760'}>
-            {loading ? 'Saving...' : 'Save Changes'}
+          <button type="submit" className="cta-btn account-save-btn" disabled={loading}>
+            {loading ? <><Loader2 size={15} className="spin" /> Saving...</> : 'Save Changes'}
           </button>
         </form>
       </div>
 
       {/* Delete Account */}
-      <div style={P.dangerCard}>
-        <div style={P.dangerTitle}>
-          <AlertTriangle size={20} />
+      <div className="account-danger-card">
+        <div className="account-danger-title">
+          <AlertTriangle size={18} />
           Delete Account
         </div>
-        <p style={P.dangerDesc}>
-          This will permanently delete your account, all playlists, liked songs, and search history. This action <strong style={{ color: '#f87171' }}>cannot be undone</strong>.
+        <p className="account-danger-desc">
+          This will permanently delete your account, all playlists, liked songs, and search history. This action <strong style={{ color: '#fca5a5' }}>cannot be undone</strong>.
         </p>
 
         {deleteMsg.text && (
-          <div style={P.msg(deleteMsg.error)}>
-            {deleteMsg.error ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
-            {deleteMsg.text}
+          <div className={`account-msg ${deleteMsg.error ? 'err' : 'ok'}`}>
+            {deleteMsg.error ? <AlertCircle size={15} /> : <CheckCircle2 size={15} />}
+            <span>{deleteMsg.text}</span>
           </div>
         )}
 
-        <label style={{ ...P.label, color: '#f87171' }}>Enter your password to confirm</label>
-        <div style={{ ...P.fieldWrap, marginBottom: 20 }}>
+        <label className="account-label" style={{ color: '#fca5a5' }}>Enter your password to confirm</label>
+        <div className="account-field" style={{ marginBottom: 16 }}>
           <input
-            style={{ ...inputStyle('rgba(248,113,113,0.3)'), paddingRight: 40 }}
+            className="account-input"
+            style={{ borderColor: 'rgba(248, 113, 113, 0.3)' }}
             type={showDeletePass ? 'text' : 'password'}
             value={deletePassword}
             onChange={e => setDeletePassword(e.target.value)}
             placeholder="Your current password"
-            onFocus={e => e.target.style.borderColor = '#f87171'}
-            onBlur={e => e.target.style.borderColor = 'rgba(248,113,113,0.3)'}
           />
           <EyeBtn show={showDeletePass} onToggle={() => setShowDeletePass(v => !v)} />
         </div>
 
-        <button style={P.deleteBtn} onClick={handleDelete} disabled={deleteLoading || !deletePassword}
-          onMouseEnter={e => { if (!deleteLoading) { e.currentTarget.style.background = 'rgba(248,113,113,0.15)'; e.currentTarget.style.borderColor = '#f87171' } }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'rgba(248,113,113,0.08)'; e.currentTarget.style.borderColor = 'rgba(248,113,113,0.4)' }}>
-          {deleteLoading ? 'Deleting...' : 'Delete My Account'}
+        <button
+          type="button"
+          className="account-delete-btn"
+          onClick={handleDelete}
+          disabled={deleteLoading || !deletePassword}
+        >
+          {deleteLoading ? <><Loader2 size={15} className="spin" /> Deleting...</> : 'Delete My Account'}
         </button>
       </div>
     </div>
