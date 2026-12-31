@@ -222,7 +222,7 @@ const getLyrics = async (req, res) => {
   }
 
   res.set('Cache-Control', 'no-store');
-  const cacheKey = videoId ? `ytm_lyrics_v1:${videoId}` : null;
+  const cacheKey = videoId ? `sync_v2:${videoId}` : null;
 
   try {
     if (cacheKey) {
@@ -233,12 +233,61 @@ const getLyrics = async (req, res) => {
     }
 
     const cleaned = cleanTitle(title || '');
+    // 1. Try YouTube Music timed lyrics first
     const ytm = await fetchYtMusicLyrics(videoId);
+    let syncedLines = ytm.synced || [];
+    let plainLyrics = ytm.plain || '';
+
+    // 2. If YTM has no timed sync, fetch millisecond-synced LRC (LRCLIB + KuGou) so lines highlight & scroll live
+    let bestMatch = null;
+    let bestScore = -Infinity;
+    if (syncedLines.length === 0 && cleaned) {
+      const pipeCredits = (title || '').split('|').slice(1).map((s) => s.split(',')[0].trim()).filter((s) => normalizeWords(s).length > 0);
+      const firstCredit = pipeCredits[0] || channel || '';
+      const lastCredit = pipeCredits.length > 1 ? pipeCredits[pipeCredits.length - 1] : '';
+      const queries = [
+        firstCredit ? `${cleaned} ${firstCredit}`.trim() : null,
+        lastCredit ? `${cleaned} ${lastCredit}`.trim() : null,
+        cleaned,
+      ].filter(Boolean);
+
+      let allHits = [];
+      for (const q of [...new Set(queries)]) {
+        const hits = await searchLrcLib(q);
+        allHits = allHits.concat(hits);
+        const strong = hits.find((h) => scoreHit(h, cleaned, title || '', channel || '', durNum) >= 155);
+        if (strong) break;
+      }
+
+      for (const hit of allHits) {
+        const s = scoreHit(hit, cleaned, title || '', channel || '', durNum);
+        if (s > bestScore) {
+          bestScore = s;
+          bestMatch = hit;
+        }
+      }
+
+      if (bestMatch && bestScore > 0 && bestMatch.syncedLyrics) {
+        syncedLines = parseLrc(bestMatch.syncedLyrics);
+      }
+      if (syncedLines.length === 0) {
+        const kgQuery = firstCredit ? `${cleaned} ${firstCredit}`.trim() : cleaned;
+        const kgLrc = await searchKuGouLrc(kgQuery, durNum);
+        if (kgLrc) {
+          const parsedKg = parseLrc(kgLrc);
+          if (parsedKg.length >= 4) syncedLines = parsedKg;
+        }
+      }
+      if (!plainLyrics && bestMatch && bestScore > 0 && bestMatch.plainLyrics) {
+        plainLyrics = bestMatch.plainLyrics;
+      }
+    }
+
     const payload = {
-      synced: ytm.synced || [],
-      plain: ytm.plain || '',
-      trackName: cleaned || title || '',
-      artistName: channel || '',
+      synced: syncedLines,
+      plain: plainLyrics,
+      trackName: bestMatch?.trackName || cleaned || title || '',
+      artistName: bestMatch?.artistName || channel || '',
     };
 
     const hasLyrics = payload.synced.length > 0 || payload.plain.trim().length > 0;
