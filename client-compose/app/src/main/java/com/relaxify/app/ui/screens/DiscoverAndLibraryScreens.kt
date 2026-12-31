@@ -800,7 +800,11 @@ fun SearchScreen(
 
     LaunchedEffect(cleanQuery, submittedQuery) {
         if (cleanQuery.length >= 2 && cleanQuery != submittedQuery) {
-            delay(380)
+            api.getCachedSuggestions(cleanQuery)?.let {
+                remoteSuggestions = it
+                return@LaunchedEffect
+            }
+            delay(140)
             remoteSuggestions = api.searchSuggestions(cleanQuery)
         } else {
             remoteSuggestions = emptyList()
@@ -1166,7 +1170,11 @@ private fun InlineGlassSearchWithSuggestions(
 
     LaunchedEffect(clean, suggestionsOpen) {
         if (suggestionsOpen && clean.length >= 2) {
-            delay(380)
+            api.getCachedSuggestions(clean)?.let {
+                remoteSuggestions = it
+                return@LaunchedEffect
+            }
+            delay(140)
             remoteSuggestions = api.searchSuggestions(clean)
         } else {
             remoteSuggestions = emptyList()

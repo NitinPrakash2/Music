@@ -152,8 +152,10 @@ fun RelaxifyApp(
     fun loadUserData(isRefresh: Boolean = false) {
         scope.launch {
             if (isRefresh) libraryRefreshing = true
-            likedIds = api.fetchLikedIds()
-            likedSongs = api.fetchLikedSongs()
+            val ids = api.fetchLikedIds()
+            val songs = api.fetchLikedSongs().distinctBy { it.videoId }
+            likedSongs = songs
+            likedIds = ids + songs.map { it.videoId }
             val pls = api.fetchUserPlaylists()
             userPlaylists = pls
             // Preload playlist membership so "Add to Playlist" dynamically hides playlists that already have the song
@@ -224,11 +226,22 @@ fun RelaxifyApp(
     }
 
     fun handleToggleLike(track: Track) {
-        val wasLiked = track.videoId in likedIds
+        val wasLiked = track.videoId in likedIds || likedSongs.any { it.videoId == track.videoId }
         likedIds = if (wasLiked) likedIds - track.videoId else likedIds + track.videoId
-        likedSongs = if (wasLiked) likedSongs.filterNot { it.videoId == track.videoId } else listOf(track) + likedSongs
+        likedSongs = if (wasLiked) {
+            likedSongs.filterNot { it.videoId == track.videoId }
+        } else {
+            listOf(track) + likedSongs.filterNot { it.videoId == track.videoId }
+        }
         scope.launch {
-            api.toggleLike(track)
+            api.toggleLike(track).onSuccess { serverLiked ->
+                likedIds = if (serverLiked) likedIds + track.videoId else likedIds - track.videoId
+                likedSongs = if (serverLiked) {
+                    if (likedSongs.any { it.videoId == track.videoId }) likedSongs else listOf(track) + likedSongs
+                } else {
+                    likedSongs.filterNot { it.videoId == track.videoId }
+                }
+            }
         }
     }
 

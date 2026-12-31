@@ -243,26 +243,33 @@ class RelaxifyApi(context: Context) {
             parseTracks(j.optJSONArray("results"))
         }
 
+    fun getCachedSuggestions(query: String): List<String>? {
+        val key = query.trim().lowercase()
+        if (key.length < 2) return null
+        return synchronized(suggestCache) {
+            val cached = suggestCache[key]
+            if (cached != null && cached.first > System.currentTimeMillis()) cached.second else null
+        }
+    }
+
     suspend fun searchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
         val clean = query.trim()
         val key = clean.lowercase()
         if (key.length < 2) return@withContext emptyList()
 
-        synchronized(suggestCache) {
-            val cached = suggestCache[key]
-            if (cached != null && cached.first > System.currentTimeMillis()) {
-                return@withContext cached.second
-            }
-        }
+        getCachedSuggestions(clean)?.let { return@withContext it }
 
         // Fast direct YouTube autocomplete (~50ms, zero Render server load, works for guests too)
         val ytList = runCatching {
+            val fastClient = httpClient.newBuilder()
+                .callTimeout(1800, TimeUnit.MILLISECONDS)
+                .build()
             val req = Request.Builder()
                 .url("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=${enc(clean)}")
                 .header("User-Agent", "Mozilla/5.0")
                 .get()
                 .build()
-            httpClient.newCall(req).execute().use { resp ->
+            fastClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use emptyList()
                 val raw = resp.body?.string().orEmpty()
                 val root = JSONArray(raw)
@@ -320,6 +327,12 @@ class RelaxifyApi(context: Context) {
 
     suspend fun fetchLikedIds(): Set<String> =
         requestJson("/api/liked").map { j ->
+            val obj = j.optJSONObject("liked")
+            if (obj != null) {
+                val out = mutableSetOf<String>()
+                obj.keys().forEach { k -> if (k.isNotBlank() && obj.optBoolean(k, true)) out.add(k) }
+                return@map out
+            }
             val arr = j.optJSONArray("liked") ?: return@map emptySet()
             (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }.toSet()
         }.getOrDefault(emptySet())
