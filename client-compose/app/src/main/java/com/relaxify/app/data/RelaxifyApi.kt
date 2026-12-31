@@ -365,8 +365,31 @@ class RelaxifyApi(context: Context) {
     suspend fun fetchUserPlaylistSongs(id: String): Pair<String, List<Track>> =
         requestJson("/api/user-playlists/$id/songs").map { j ->
             val name = j.optJSONObject("playlist")?.optString("name") ?: j.optString("name", "Playlist")
-            name to parseTracks(j.optJSONArray("songs"))
+            val rawSongs = parseTracks(j.optJSONArray("songs"))
+            name to applyPlaylistOrder(id, rawSongs)
         }.getOrDefault("Playlist" to emptyList())
+
+    fun savePlaylistOrder(playlistId: String, videoIds: List<String>) {
+        val arr = JSONArray()
+        videoIds.forEach { arr.put(it) }
+        prefs.edit().putString("rx_pl_order_$playlistId", arr.toString()).apply()
+    }
+
+    private fun applyPlaylistOrder(playlistId: String, songs: List<Track>): List<Track> {
+        val raw = prefs.getString("rx_pl_order_$playlistId", null) ?: return songs
+        val order = runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        }.getOrNull() ?: return songs
+        if (order.isEmpty()) return songs
+        val byId = songs.associateBy { it.videoId }.toMutableMap()
+        val ordered = mutableListOf<Track>()
+        for (vid in order) {
+            byId.remove(vid)?.let { ordered.add(it) }
+        }
+        ordered.addAll(byId.values)
+        return ordered
+    }
 
     suspend fun addSongToPlaylist(playlistId: String, track: Track): Result<Unit> {
         val body = JSONObject().apply {

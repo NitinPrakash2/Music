@@ -49,6 +49,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -97,10 +99,16 @@ fun GlassTopBar(
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(searchOpen) {
         if (searchOpen) {
-            delay(80)
+            delay(60)
             runCatching { focusRequester.requestFocus() }
+            keyboard?.show()
+        } else {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
         }
     }
 
@@ -142,32 +150,65 @@ fun GlassTopBar(
                             .weight(1f)
                             .height(44.dp)
                             .liquidGlass(hazeState = hazeState, shape = CircleShape, blurRadius = 20.dp, tintAlpha = 0.42f, elevation = 8.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                runCatching { focusRequester.requestFocus() }
+                                keyboard?.show()
+                            }
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (searchQuery.isEmpty()) {
-                                    Text("Songs, artists, albums...", color = Color.White.copy(alpha = 0.42f), fontSize = 13.5.sp)
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChange,
+                                singleLine = true,
+                                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 18.sp),
+                                cursorBrush = SolidColor(Color.White),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
+                                    onSearchSubmit()
+                                }),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .focusRequester(focusRequester),
+                                decorationBox = { innerTextField ->
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        if (searchQuery.isEmpty()) {
+                                            Text(
+                                                "Songs, artists, albums...",
+                                                color = Color.White.copy(alpha = 0.42f),
+                                                fontSize = 14.sp,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        innerTextField()
+                                    }
                                 }
-                                BasicTextField(
-                                    value = searchQuery,
-                                    onValueChange = onSearchQueryChange,
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = Color.White, fontSize = 13.5.sp),
-                                    cursorBrush = SolidColor(Color.White),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                    keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
-                                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester)
-                                )
-                            }
+                            )
                             if (searchQuery.isNotEmpty()) {
                                 Icon(
                                     Icons.Rounded.Close,
                                     "Clear",
                                     tint = Color.White.copy(alpha = 0.65f),
-                                    modifier = Modifier.size(18.dp).clickable { onSearchQueryChange("") }
+                                    modifier = Modifier.size(18.dp).clickable {
+                                        onSearchQueryChange("")
+                                        runCatching { focusRequester.requestFocus() }
+                                        keyboard?.show()
+                                    }
                                 )
                             }
                         }
@@ -179,7 +220,11 @@ fun GlassTopBar(
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(CircleShape)
-                            .clickable(onClick = onCloseSearch)
+                            .clickable {
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                onCloseSearch()
+                            }
                             .padding(horizontal = 8.dp, vertical = 10.dp)
                     )
                 }

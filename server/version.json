@@ -1,6 +1,6 @@
 {
-  "minApkVersionCode": 32,
-  "latestApkVersion": "1.3.28",
+  "minApkVersionCode": 33,
+  "latestApkVersion": "1.3.29",
   "apkUrl": "https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk",
-  "message": "v1.3.28 adds an iOS Liquid Glass confirmation popup before deleting any playlist."
+  "message": "v1.3.29 fixes search bar cursor alignment & single-tap keyboard, auto-hides keyboard on playlist add, and adds full playlist Play All, Shuffle, Reorder & Remove confirmation."
 }

@@ -4,10 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,10 +26,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -39,6 +45,7 @@ import com.relaxify.app.data.RelaxifyApi
 import com.relaxify.app.data.Track
 import com.relaxify.app.data.User
 import com.relaxify.app.data.UserPlaylist
+import com.relaxify.app.ui.components.GlassConfirmDialog
 import com.relaxify.app.ui.components.GlassPillButton
 import com.relaxify.app.ui.components.GlassPullToRefreshBox
 import com.relaxify.app.ui.components.GlassTrackCard
@@ -580,6 +587,8 @@ fun UserPlaylistDetailScreen(
 ) {
     var songs by remember { mutableStateOf<List<Track>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var reorderMode by remember { mutableStateOf(false) }
+    var pendingRemoveSong by remember { mutableStateOf<Track?>(null) }
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     ObserveScrollCollapse(listState, onScrollCollapseChanged)
@@ -590,79 +599,172 @@ fun UserPlaylistDetailScreen(
         loading = false
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-        contentPadding = PaddingValues(top = 92.dp, bottom = 160.dp, start = 14.dp, end = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassPillButton(
-                    hazeState = hazeState,
-                    onClick = onBack,
-                    modifier = Modifier.size(38.dp),
-                    contentPadding = PaddingValues(0.dp)
-                ) {
-                    Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+            contentPadding = PaddingValues(top = 92.dp, bottom = 160.dp, start = 14.dp, end = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassPillButton(
+                        hazeState = hazeState,
+                        onClick = onBack,
+                        modifier = Modifier.size(38.dp),
+                        contentPadding = PaddingValues(0.dp)
+                    ) {
+                        Icon(Icons.Rounded.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    Column {
+                        Text(playlist.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${songs.size} songs", color = RelaxifyColors.TextSecondary, fontSize = 12.5.sp)
+                    }
                 }
-                Column {
-                    Text(playlist.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("${songs.size} songs", color = RelaxifyColors.TextSecondary, fontSize = 12.5.sp)
+                if (songs.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassPillButton(hazeState = hazeState, onClick = { onPlayTrack(songs.first(), songs) }, tintAlpha = 0.24f) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.PlayCircle, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text("Play All", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        GlassPillButton(hazeState = hazeState, onClick = {
+                            val shuffled = songs.shuffled()
+                            onPlayTrack(shuffled.first(), shuffled)
+                        }, tintAlpha = 0.42f) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Shuffle, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                Text("Shuffle", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (songs.size > 1) {
+                            GlassPillButton(
+                                hazeState = hazeState,
+                                onClick = { reorderMode = !reorderMode },
+                                tintAlpha = if (reorderMode) 0.22f else 0.42f
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(
+                                        if (reorderMode) Icons.Rounded.Check else Icons.Rounded.SwapVert,
+                                        null,
+                                        tint = if (reorderMode) RelaxifyColors.BrandGreen else Color.White,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        if (reorderMode) "Done" else "Reorder",
+                                        color = if (reorderMode) RelaxifyColors.BrandGreen else Color.White,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            if (songs.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassPillButton(hazeState = hazeState, onClick = { onPlayTrack(songs.first(), songs) }, tintAlpha = 0.24f) {
-                        Text("Play All", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                    GlassPillButton(hazeState = hazeState, onClick = { onPlayTrack(songs.random(), songs.shuffled()) }, tintAlpha = 0.45f) {
-                        Text("Shuffle", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (loading) {
+                item(key = "playlist_skeleton") { SongRowsSkeleton(count = 6) }
+            } else {
+                itemsIndexed(songs, key = { _, it -> it.videoId }, contentType = { _, _ -> "song_row" }) { idx, t ->
+                    val isCur = t.videoId == activeTrack?.videoId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isCur) Color.White.copy(alpha = 0.1f) else Color(0xFF14161D).copy(alpha = 0.8f))
+                            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                            .clickable { if (!reorderMode) onPlayTrack(t, songs) }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AsyncImage(
+                            model = t.thumbnail,
+                            contentDescription = t.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(t.title, color = if (isCur) RelaxifyColors.BrandGreen else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.channel, color = RelaxifyColors.TextSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (reorderMode) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowUp,
+                                    "Move up",
+                                    tint = if (idx > 0) Color.White else Color.White.copy(alpha = 0.25f),
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .clickable(enabled = idx > 0) {
+                                            val mutable = songs.toMutableList()
+                                            val tmp = mutable[idx - 1]
+                                            mutable[idx - 1] = mutable[idx]
+                                            mutable[idx] = tmp
+                                            songs = mutable
+                                            api.savePlaylistOrder(playlist.id, mutable.map { it.videoId })
+                                        }
+                                        .padding(4.dp)
+                                )
+                                Icon(
+                                    Icons.Rounded.KeyboardArrowDown,
+                                    "Move down",
+                                    tint = if (idx < songs.lastIndex) Color.White else Color.White.copy(alpha = 0.25f),
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.08f))
+                                        .clickable(enabled = idx < songs.lastIndex) {
+                                            val mutable = songs.toMutableList()
+                                            val tmp = mutable[idx + 1]
+                                            mutable[idx + 1] = mutable[idx]
+                                            mutable[idx] = tmp
+                                            songs = mutable
+                                            api.savePlaylistOrder(playlist.id, mutable.map { it.videoId })
+                                        }
+                                        .padding(4.dp)
+                                )
+                            }
+                        } else {
+                            Icon(
+                                Icons.Rounded.RemoveCircleOutline,
+                                "Remove",
+                                tint = RelaxifyColors.TextMuted,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .clickable { pendingRemoveSong = t }
+                                    .padding(2.dp)
+                            )
+                        }
                     }
                 }
             }
         }
-        if (loading) {
-            item(key = "playlist_skeleton") { SongRowsSkeleton(count = 6) }
-        } else {
-            items(songs, key = { it.videoId }, contentType = { "song_row" }) { t ->
-                val isCur = t.videoId == activeTrack?.videoId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isCur) Color.White.copy(alpha = 0.1f) else Color(0xFF14161D).copy(alpha = 0.8f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-                        .clickable { onPlayTrack(t, songs) }
-                        .padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AsyncImage(
-                        model = t.thumbnail,
-                        contentDescription = t.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(t.title, color = if (isCur) RelaxifyColors.BrandGreen else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(t.channel, color = RelaxifyColors.TextSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+        pendingRemoveSong?.let { song ->
+            GlassConfirmDialog(
+                hazeState = hazeState,
+                title = "Remove Song?",
+                message = "Remove \"${song.title}\" from \"${playlist.name}\"?",
+                confirmText = "Remove",
+                cancelText = "Cancel",
+                confirmDestructive = true,
+                onConfirm = {
+                    pendingRemoveSong = null
+                    songs = songs.filterNot { it.videoId == song.videoId }
+                    api.savePlaylistOrder(playlist.id, songs.map { it.videoId })
+                    scope.launch {
+                        api.removeSongFromPlaylist(playlist.id, song.videoId)
+                        onRemoveSong(song.videoId)
                     }
-                    Icon(
-                        Icons.Rounded.RemoveCircleOutline,
-                        "Remove",
-                        tint = RelaxifyColors.TextMuted,
-                        modifier = Modifier.size(24.dp).clip(CircleShape).clickable {
-                            scope.launch {
-                                api.removeSongFromPlaylist(playlist.id, t.videoId)
-                                songs = songs.filterNot { it.videoId == t.videoId }
-                                onRemoveSong(t.videoId)
-                            }
-                        }
-                    )
-                }
-            }
+                },
+                onDismiss = { pendingRemoveSong = null }
+            )
         }
     }
 }
@@ -1127,37 +1229,69 @@ private fun InlineGlassSearchBar(
     placeholder: String,
     onSubmit: () -> Unit
 ) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
             .liquidGlass(hazeState = hazeState, shape = CircleShape, blurRadius = 16.dp, tintAlpha = 0.36f, elevation = 6.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                runCatching { focusRequester.requestFocus() }
+                keyboard?.show()
+            }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Icon(Icons.Rounded.Search, null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (value.isEmpty()) {
-                    Text(placeholder, color = Color.White.copy(alpha = 0.42f), fontSize = 13.sp)
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 13.5.sp, lineHeight = 18.sp),
+                cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
+                    onSubmit()
+                }),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .focusRequester(focusRequester),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (value.isEmpty()) {
+                            Text(placeholder, color = Color.White.copy(alpha = 0.42f), fontSize = 13.5.sp, maxLines = 1)
+                        }
+                        innerTextField()
+                    }
                 }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 13.sp),
-                    cursorBrush = SolidColor(Color.White),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            )
             if (value.isNotEmpty()) {
                 Icon(
                     Icons.Rounded.Close,
                     "Clear",
                     tint = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.size(17.dp).clickable { onValueChange("") }
+                    modifier = Modifier.size(17.dp).clickable {
+                        onValueChange("")
+                        runCatching { focusRequester.requestFocus() }
+                        keyboard?.show()
+                    }
                 )
             }
         }

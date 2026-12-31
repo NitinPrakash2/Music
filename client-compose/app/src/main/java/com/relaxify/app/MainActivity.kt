@@ -19,6 +19,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -64,6 +66,8 @@ fun RelaxifyApp(
     onMinimizeApp: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val playerState by player.state.collectAsState()
     val hazeState = remember { HazeState() }
     val nowPlayingHaze = remember { HazeState() }
@@ -203,7 +207,16 @@ fun RelaxifyApp(
         }
     }
 
+    LaunchedEffect(moreTrack) {
+        if (moreTrack != null) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
+
     fun handlePlay(track: Track, queue: List<Track>) {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
         player.playTrack(track, queue)
         val updated = (listOf(track) + recentlyPlayed.filter { it.videoId != track.videoId }).take(20)
         recentlyPlayed = updated
@@ -283,6 +296,8 @@ fun RelaxifyApp(
                 likedIds = likedIds,
                 onScrollCollapseChanged = { navCollapsed = it },
                 onSelectQuery = { q ->
+                    focusManager.clearFocus(force = true)
+                    keyboard?.hide()
                     searchQuery = q
                     submittedSearchQuery = q
                     recentSearches = (listOf(q) + recentSearches.filter { it != q }).take(10)
