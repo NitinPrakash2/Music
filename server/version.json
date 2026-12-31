@@ -1,6 +1,6 @@
 {
-  "minApkVersionCode": 31,
-  "latestApkVersion": "1.3.27",
+  "minApkVersionCode": 32,
+  "latestApkVersion": "1.3.28",
   "apkUrl": "https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk",
-  "message": "v1.3.27 fixes real-time line-by-line lyrics sync accuracy with exact track duration matching and 120ms position updates."
+  "message": "v1.3.28 adds an iOS Liquid Glass confirmation popup before deleting any playlist."
 }

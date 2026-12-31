@@ -85,6 +85,7 @@ fun RelaxifyApp(
     var showNowPlaying by remember { mutableStateOf(false) }
     var navCollapsed by remember { mutableStateOf(false) }
     var moreTrack by remember { mutableStateOf<Track?>(null) }
+    var pendingDeletePlaylist by remember { mutableStateOf<UserPlaylist?>(null) }
 
     var homeSections by remember { mutableStateOf(api.getCachedHomeSections()) }
     var recommendations by remember { mutableStateOf(api.getCachedRecommendations()) }
@@ -220,6 +221,7 @@ fun RelaxifyApp(
 
     BackHandler {
         when {
+            pendingDeletePlaylist != null -> pendingDeletePlaylist = null
             moreTrack != null -> moreTrack = null
             showNowPlaying -> showNowPlaying = false
             accountMenuOpen -> accountMenuOpen = false
@@ -378,8 +380,7 @@ fun RelaxifyApp(
                     }
                 },
                 onDeletePlaylist = { id ->
-                    userPlaylists = userPlaylists.filterNot { it.id == id }
-                    scope.launch { api.deleteUserPlaylist(id) }
+                    pendingDeletePlaylist = userPlaylists.find { it.id == id }
                 },
                 onOpenPlaylist = { selectedPlaylist = it },
                 onPlayTrack = ::handlePlay,
@@ -572,6 +573,25 @@ fun RelaxifyApp(
                     }
                 },
                 onDownload = { player.downloadTrack(t) }
+            )
+        }
+
+        // iOS-Style Frosted Delete Playlist Confirmation Dialog
+        pendingDeletePlaylist?.let { pl ->
+            GlassConfirmDialog(
+                hazeState = hazeState,
+                title = "Delete Playlist?",
+                message = "Are you sure you want to delete \"${pl.name}\"? This action cannot be undone.",
+                confirmText = "Delete",
+                cancelText = "Cancel",
+                confirmDestructive = true,
+                onConfirm = {
+                    pendingDeletePlaylist = null
+                    userPlaylists = userPlaylists.filterNot { it.id == pl.id }
+                    playlistSongIds = playlistSongIds - pl.id
+                    scope.launch { api.deleteUserPlaylist(pl.id) }
+                },
+                onDismiss = { pendingDeletePlaylist = null }
             )
         }
 
