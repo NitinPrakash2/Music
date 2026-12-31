@@ -222,7 +222,7 @@ const getLyrics = async (req, res) => {
   }
 
   res.set('Cache-Control', 'no-store');
-  const cacheKey = videoId ? `sync_v2:${videoId}` : null;
+  const cacheKey = videoId ? `sync_v3:${videoId}:${durNum > 0 ? Math.round(durNum / 5) * 5 : 0}` : null;
 
   try {
     if (cacheKey) {
