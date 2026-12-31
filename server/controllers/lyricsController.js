@@ -172,84 +172,76 @@ const searchKuGouLrc = async (query, targetDuration = 0) => {
   }
 };
 
+const fetchYtMusicLyrics = async (videoId) => {
+  if (!videoId) return { synced: [], plain: '' };
+  try {
+    const nextRes = await axios.post(
+      'https://music.youtube.com/youtubei/v1/next',
+      { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241127.01.00', hl: 'en', gl: 'IN' } }, videoId },
+      { headers: { 'Content-Type': 'application/json', Origin: 'https://music.youtube.com' }, timeout: 4500 }
+    );
+    const tabs = nextRes.data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer?.watchNextTabbedResultsRenderer?.tabs || [];
+    const lyricsTab = tabs.find((t) => t?.tabRenderer?.title === 'Lyrics' || t?.tabRenderer?.endpoint?.browseEndpoint?.browseId?.startsWith('MPLYt'));
+    const browseId = lyricsTab?.tabRenderer?.endpoint?.browseEndpoint?.browseId;
+    if (!browseId) return { synced: [], plain: '' };
+
+    const br = await axios.post(
+      'https://music.youtube.com/youtubei/v1/browse',
+      { context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241127.01.00', hl: 'en', gl: 'IN' } }, browseId },
+      { headers: { 'Content-Type': 'application/json', Origin: 'https://music.youtube.com' }, timeout: 4500 }
+    );
+    const sec = br.data?.contents?.sectionListRenderer?.contents?.[0];
+    const timed = sec?.musicTimedLyricsRenderer?.timedLyricsData;
+    if (Array.isArray(timed) && timed.length > 0) {
+      const synced = timed
+        .map((d) => ({
+          time: Number(d?.cueRange?.startTimeMilliseconds || 0) / 1000,
+          text: String(d?.lyricLine || '').trim() || '•••',
+          isBreak: !String(d?.lyricLine || '').trim(),
+        }))
+        .filter((l) => l.text);
+      if (synced.length > 0) return { synced, plain: '' };
+    }
+    const plain = sec?.musicDescriptionShelfRenderer?.description?.runs?.map((r) => r.text).join('') || '';
+    return { synced: [], plain: plain.trim() };
+  } catch {
+    return { synced: [], plain: '' };
+  }
+};
+
 const getLyrics = async (req, res) => {
   const { videoId, title, channel, duration } = req.query;
-  if (!title?.trim()) return res.status(400).json({ error: 'title is required' });
+  if (!videoId?.trim() && !title?.trim()) {
+    return res.status(400).json({ error: 'videoId or title is required' });
+  }
 
   const durNum = Number(duration) || 0;
   // Do not fetch/show lyrics for mashups, jukeboxes, or long mixes (> 8 minutes)
-  if (MASHUP_OR_MIX_RE.test(title) || durNum > 480) {
+  if (MASHUP_OR_MIX_RE.test(title || '') || durNum > 480) {
     return res.json({ synced: [], plain: '', disabled: true });
   }
 
   res.set('Cache-Control', 'no-store');
-  const cacheKey = videoId ? `v21:${videoId}:${durNum > 0 ? Math.round(durNum / 5) * 5 : 0}` : null;
+  const cacheKey = videoId ? `ytm_lyrics_v1:${videoId}` : null;
 
   try {
     if (cacheKey) {
-      const cached = durNum > 0
-        ? await sql`SELECT data FROM lyrics_cache WHERE video_id = ${cacheKey} LIMIT 1`
-        : await sql`SELECT data FROM lyrics_cache WHERE video_id LIKE ${`v21:${videoId}:%`} ORDER BY created_at DESC LIMIT 1`;
+      const cached = await sql`SELECT data FROM lyrics_cache WHERE video_id = ${cacheKey} LIMIT 1`;
       if (cached.length > 0) {
         return res.json(cached[0].data);
       }
     }
 
-    const cleaned = cleanTitle(title);
-    const parts = cleaned.split(/\s+-\s+/).filter((p) => normalizeWords(p).length > 0);
-    const pipeCredits = title.split('|').slice(1).map((s) => s.split(',')[0].trim()).filter((s) => normalizeWords(s).length > 0);
-    const firstCredit = pipeCredits[0] || '';
-    const lastCredit = pipeCredits.length > 1 ? pipeCredits[pipeCredits.length - 1] : '';
+    const cleaned = cleanTitle(title || '');
+    const ytm = await fetchYtMusicLyrics(videoId);
+    const payload = {
+      synced: ytm.synced || [],
+      plain: ytm.plain || '',
+      trackName: cleaned || title || '',
+      artistName: channel || '',
+    };
 
-    const candidatesQueries = [
-      firstCredit ? `${cleaned} ${firstCredit}`.trim() : null,
-      lastCredit ? `${cleaned} ${lastCredit}`.trim() : null,
-      cleaned,
-      parts.length > 1 ? parts[1] : null,
-      parts.length > 1 ? parts[0] : null,
-    ].filter(Boolean);
-
-    let allHits = [];
-    for (const q of [...new Set(candidatesQueries)]) {
-      const hits = await searchLrcLib(q);
-      allHits = allHits.concat(hits);
-      // Only stop early if we found a strong match that also matches artist/album credits
-      const strong = hits.find((h) => scoreHit(h, cleaned, title, channel, durNum) >= 155);
-      if (strong) break;
-    }
-
-    let bestMatch = null;
-    let bestScore = -Infinity;
-    for (const hit of allHits) {
-      const s = scoreHit(hit, cleaned, title, channel, durNum);
-      if (s > bestScore) {
-        bestScore = s;
-        bestMatch = hit;
-      }
-    }
-
-    let syncedLines = bestMatch && bestScore > 0 && bestMatch.syncedLyrics ? parseLrc(bestMatch.syncedLyrics) : [];
-
-    // Fallback to KuGou human-synced LRC if LRCLIB only had plain lyrics
-    if (syncedLines.length === 0 && cleaned) {
-      const kugouQuery = firstCredit ? `${cleaned} ${firstCredit}`.trim() : cleaned;
-      const kugouLrc = await searchKuGouLrc(kugouQuery, durNum);
-      if (kugouLrc) {
-        const parsedKg = parseLrc(kugouLrc);
-        if (parsedKg.length >= 4) syncedLines = parsedKg;
-      }
-    }
-
-    const payload = (bestMatch && bestScore > 0) || syncedLines.length > 0
-      ? {
-          synced: syncedLines,
-          plain: bestMatch?.plainLyrics || '',
-          trackName: bestMatch?.trackName || cleaned,
-          artistName: bestMatch?.artistName || channel || '',
-        }
-      : { synced: [], plain: '', trackName: cleaned, artistName: channel || '' };
-
-    const hasLyrics = syncedLines.length > 0 || (bestMatch?.plainLyrics || '').trim().length > 0;
+    const hasLyrics = payload.synced.length > 0 || payload.plain.trim().length > 0;
     if (cacheKey && hasLyrics) {
       await sql`
         INSERT INTO lyrics_cache (video_id, data)

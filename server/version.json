@@ -1,6 +1,6 @@
 {
-  "minApkVersionCode": 28,
-  "latestApkVersion": "1.3.24",
+  "minApkVersionCode": 29,
+  "latestApkVersion": "1.3.25",
   "apkUrl": "https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk",
-  "message": "v1.3.24 brings symmetrical 54dp nav dock circles, smoother morph animation, dynamic playlist options, and crisp HD full-screen artwork."
+  "message": "v1.3.25 fixes synced & YouTube Music lyrics, and makes the collapsed Home circle 100% symmetrical with Search."
 }
