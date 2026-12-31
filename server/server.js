@@ -71,8 +71,9 @@ app.use('/api/auth/signup', authLimiter);
 app.use('/api', (req, res, next) => {
   if (req.method === 'OPTIONS' || req.path === '/app-version') return next();
   const origin = req.headers.origin || '';
+  const hasAppHeader = req.headers['x-app-version'] !== undefined;
   const isCapacitorApp = origin === 'https://localhost' || origin === 'capacitor://localhost';
-  if (!isCapacitorApp) return next();
+  if (!isCapacitorApp && !hasAppHeader) return next();
   try {
     const v = JSON.parse(fs.readFileSync(path.join(__dirname, 'version.json'), 'utf8'));
     const clientVer = Number(req.headers['x-app-version'] || 0);
