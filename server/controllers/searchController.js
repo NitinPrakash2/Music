@@ -20,7 +20,7 @@ const searchController = async (req, res) => {
 
   const query = raw.trim().toLowerCase();
   const forceFresh = req.query.fresh === '1';
-  const cacheKey = `music_v4:${query}`;
+  const cacheKey = `ytm_v1:${query}`;
 
   // 1. Instant in-memory hit (< 1ms) unless user explicitly pulled to refresh
   const mem = !forceFresh && memCache.get(cacheKey);

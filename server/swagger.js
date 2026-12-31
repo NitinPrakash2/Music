@@ -8,7 +8,7 @@ const swaggerSpec = {
   servers: [
     { url: '/', description: 'Current host (auto)' },
     { url: 'http://localhost:5000', description: 'Local development server' },
-    { url: 'https://music-dy9t.onrender.com', description: 'Production Render server' },
+    { url: 'https://music-0ano.onrender.com', description: 'Production Render server' },
   ],
   components: {
     securitySchemes: {

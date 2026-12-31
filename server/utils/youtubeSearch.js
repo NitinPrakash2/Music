@@ -38,7 +38,19 @@ const parseLengthText = (text = '') => {
   return 0;
 };
 
-const innertubeSearch = async (query) => {
+const parseViewCountText = (text = '') => {
+  const s = String(text || '').toUpperCase().replace(/,/g, '');
+  const m = s.match(/([\d.]+)\s*([KMB])?/);
+  if (!m) return 0;
+  const n = parseFloat(m[1]);
+  if (Number.isNaN(n)) return 0;
+  if (m[2] === 'B') return Math.round(n * 1e9);
+  if (m[2] === 'M') return Math.round(n * 1e6);
+  if (m[2] === 'K') return Math.round(n * 1e3);
+  return Math.round(n);
+};
+
+const innertubeSearch = async (query, region = 'IN') => {
   const res = await axios.post(
     'https://www.youtube.com/youtubei/v1/search',
     {
@@ -47,7 +59,7 @@ const innertubeSearch = async (query) => {
           clientName: 'WEB',
           clientVersion: '2.20241126.01.00',
           hl: 'en',
-          gl: 'US',
+          gl: region,
         },
       },
       query,
@@ -55,6 +67,7 @@ const innertubeSearch = async (query) => {
     {
       headers: {
         'Content-Type': 'application/json',
+        'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8',
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       },
       timeout: 6000,
@@ -69,9 +82,10 @@ const innertubeSearch = async (query) => {
       const title = v.title?.runs?.map((r) => r.text).join('') || '';
       const channel = v.ownerText?.runs?.[0]?.text || 'YouTube';
       const seconds = parseLengthText(v.lengthText?.simpleText || '');
+      const views = parseViewCountText(v.viewCountText?.simpleText || '');
       const thumbs = v.thumbnail?.thumbnails || [];
       const thumbnail = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`;
-      videos.push({ videoId: v.videoId, title, channel, seconds, thumbnail });
+      videos.push({ videoId: v.videoId, title, channel, seconds, views, thumbnail });
     }
   }
   return videos;
@@ -84,20 +98,122 @@ const isMusicCandidate = (title = '', seconds = 0) => {
   return true;
 };
 
-// Strongly prefer Studio / Official Audio / Topic tracks so duration & timestamps match Spotify/LRCLIB
-const audioPriorityScore = (title = '', channel = '') => {
-  let s = 0;
-  if (/\s*-\s*Topic$/i.test(channel)) s += 5;
-  if (/\b(official\s*audio|audio\s*only|provided\s*to\s*youtube)\b/i.test(title)) s += 4;
-  if (/\b(lyrical|lyric\s*video|lyrics\s*video|official\s*music\s*video|video\s*song|4k|8k)\b/i.test(title)) s -= 2;
-  return s;
+// Smart YouTube Music-style ranking: exact query match + regional popularity (views) + official signal
+const rankMusicResult = (query = '', title = '', channel = '', views = 0, idx = 0) => {
+  const q = query.toLowerCase().trim();
+  const t = title.toLowerCase();
+  const c = channel.toLowerCase();
+  let score = -idx * 1.1;
+
+  // Exact / strong title match
+  if (t === q || t.startsWith(`${q} `) || t.includes(` ${q} `) || t.includes(q)) {
+    score += 6;
+  } else {
+    const words = q.split(/\s+/).filter((w) => w.length >= 2);
+    if (words.length > 0 && words.every((w) => t.includes(w) || c.includes(w))) {
+      score += 4;
+    }
+  }
+
+  // Popularity boost (logarithmic viewCount so 500M+ hits beat 10K covers)
+  if (views > 0) {
+    score += Math.min(9, Math.log10(views + 1));
+  }
+
+  // Official artist / label / Topic boost
+  if (/\s-\stopic$/i.test(channel)) score += 2.5;
+  if (/\b(official\s*(audio|video|music\s*video)|full\s*video\s*song)\b/i.test(t)) score += 2.0;
+  if (/(t-series|sony\s*music|zee\s*music|saregama|tips\s*official|yrf|speed\s*records|desi\s*music|shemaroo|eros\s*now)/i.test(c)) {
+    score += 2.5;
+  }
+
+  // Demote covers/karaoke/slowed/reverb/8d unless user explicitly asked for them
+  if (!/\b(cover|karaoke|slowed|reverb|lofi|8d|remix|mashup|status|ringtone)\b/i.test(q)) {
+    if (/\b(cover|karaoke|slowed|reverb|8d\s*audio|ringtone|instrumental|tutorial|piano)\b/i.test(t)) {
+      score -= 6;
+    }
+  }
+  return score;
+};
+
+const ytMusicSearch = async (query, { maxResults = 10, regionCode = 'IN' } = {}) => {
+  const res = await axios.post(
+    'https://music.youtube.com/youtubei/v1/search',
+    {
+      context: {
+        client: {
+          clientName: 'WEB_REMIX',
+          clientVersion: '1.20241126.01.00',
+          hl: 'en',
+          gl: regionCode,
+        },
+      },
+      query,
+      params: 'EgWKAQIIAWoKEAMQBBAJEAoQBQ==', // YouTube Music "Songs" filter
+    },
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        'Origin': 'https://music.youtube.com',
+        'Referer': 'https://music.youtube.com/',
+        'Accept-Language': 'en-IN,en;q=0.9,hi;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+      timeout: 5500,
+    }
+  );
+
+  const tabs = res.data?.contents?.tabbedSearchResultsRenderer?.tabs || [];
+  const sections = tabs[0]?.tabRenderer?.content?.sectionListRenderer?.contents || [];
+  const results = [];
+
+  for (const sec of sections) {
+    const items = sec?.musicShelfRenderer?.contents || [];
+    for (const it of items) {
+      const m = it?.musicResponsiveListItemRenderer;
+      if (!m) continue;
+      const videoId =
+        m.playlistItemData?.videoId ||
+        m.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
+      if (!videoId) continue;
+
+      const cols = m.flexColumns || [];
+      const title = cols[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map((r) => r.text).join('') || '';
+      const subText = cols[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map((r) => r.text).join('') || '';
+      const parts = subText.split('•').map((p) => p.trim()).filter(Boolean);
+      const durationPart = parts.length > 0 && /^\d+:\d{2}(:\d{2})?$/.test(parts[parts.length - 1]) ? parts.pop() : '';
+      const channel = parts[0] || 'YouTube Music';
+      const duration = parseLengthText(durationPart);
+
+      const thumbs = m.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || [];
+      let thumbnail = thumbs[thumbs.length - 1]?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      if (thumbnail.includes('lh3.googleusercontent.com') || thumbnail.includes('yt3.ggpht.com')) {
+        thumbnail = thumbnail.replace(/=w\d+-h\d+[^&]*/i, '=w544-h544-l90-rj');
+      }
+
+      if (title && isMusicCandidate(title, duration)) {
+        results.push({ videoId, title, channel, duration, thumbnail });
+      }
+      if (results.length >= maxResults) break;
+    }
+    if (results.length >= maxResults) break;
+  }
+
+  return results;
 };
 
 /**
- * Search YouTube Music using Data API v3 (category 10 + contentDetails Shorts filter)
- * with zero-quota yt-search fallback.
+ * Search YouTube Music directly (WEB_REMIX Songs filter, region IN)
+ * with Data API v3, India InnerTube, and yt-search fallbacks.
  */
-const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } = {}) => {
+const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10', regionCode = 'IN' } = {}) => {
+  try {
+    const ytmResults = await ytMusicSearch(query, { maxResults, regionCode });
+    if (ytmResults.length > 0) return ytmResults;
+  } catch (err) {
+    console.warn('[YT MUSIC SEARCH FALLBACK]', err.message);
+  }
+
   const keys = getApiKeys();
 
   for (const key of keys) {
@@ -107,6 +223,7 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
         part: 'snippet',
         q: query,
         type: 'video',
+        regionCode,
         maxResults: Math.min(25, maxResults * 2),
         key,
       };
@@ -120,16 +237,18 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
       const rawItems = res.data.items || [];
       const ids = rawItems.map((i) => i.id?.videoId).filter(Boolean);
 
-      // Fetch exact durations (1 quota unit total) to strip all <60s Shorts
+      // Fetch exact durations & view counts (1 quota unit total)
       const durations = {};
+      const viewCounts = {};
       if (ids.length > 0) {
         try {
           const vRes = await axios.get('https://www.googleapis.com/youtube/v3/videos', {
-            params: { part: 'contentDetails', id: ids.join(','), key },
+            params: { part: 'contentDetails,statistics', id: ids.join(','), key },
             timeout: 3500,
           });
           for (const v of vRes.data.items || []) {
             durations[v.id] = parseIsoDuration(v.contentDetails?.duration || '');
+            viewCounts[v.id] = parseInt(v.statistics?.viewCount || '0', 10) || 0;
           }
         } catch {}
       }
@@ -142,11 +261,11 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
           channel: item.snippet.channelTitle,
           duration: durations[item.id?.videoId] || 0,
           thumbnail: item.snippet.thumbnails.high?.url || item.snippet.thumbnails.medium?.url || item.snippet.thumbnails.default?.url,
-          _rank: idx - audioPriorityScore(item.snippet.title, item.snippet.channelTitle) * 1.5,
+          _score: rankMusicResult(query, item.snippet.title, item.snippet.channelTitle, viewCounts[item.id?.videoId] || 0, idx),
         }))
-        .sort((a, b) => a._rank - b._rank)
+        .sort((a, b) => b._score - a._score)
         .slice(0, maxResults)
-        .map(({ _rank, ...rest }) => rest);
+        .map(({ _score, ...rest }) => rest);
 
       if (filtered.length > 0) return filtered;
     } catch (err) {
@@ -158,13 +277,13 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
     }
   }
 
-  // Zero-quota InnerTube JSON search (immune to Node HTTP header overflow) + yt-search fallback
+  // Zero-quota InnerTube JSON search (India region gl=IN) + yt-search fallback
   const searchTerm = HAS_MUSIC_WORD_RE.test(query) ? query : `${query} song`;
   let videos = [];
   try {
-    videos = await innertubeSearch(searchTerm);
+    videos = await innertubeSearch(searchTerm, regionCode);
     if (videos.length === 0 && searchTerm !== query) {
-      videos = await innertubeSearch(query);
+      videos = await innertubeSearch(query, regionCode);
     }
   } catch (err) {
     console.warn('[INNERTUBE SEARCH FALLBACK]', err.message);
@@ -178,6 +297,7 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
         title: v.title,
         channel: v.author?.name || 'YouTube',
         seconds: v.seconds || 0,
+        views: v.views || 0,
         thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
       }));
     } catch {
@@ -189,6 +309,7 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
             title: v.title,
             channel: v.author?.name || 'YouTube',
             seconds: v.seconds || 0,
+            views: v.views || 0,
             thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
           }));
         } catch {}
@@ -204,11 +325,11 @@ const youtubeSearch = async (query, { maxResults = 10, videoCategoryId = '10' } 
       channel: v.channel || 'YouTube',
       duration: v.seconds || 0,
       thumbnail: v.thumbnail || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
-      _rank: idx - audioPriorityScore(v.title, v.channel || '') * 1.5,
+      _score: rankMusicResult(query, v.title, v.channel || '', v.views || 0, idx),
     }))
-    .sort((a, b) => a._rank - b._rank)
+    .sort((a, b) => b._score - a._score)
     .slice(0, maxResults)
-    .map(({ _rank, ...rest }) => rest);
+    .map(({ _score, ...rest }) => rest);
 };
 
 const durationCache = new Map();
