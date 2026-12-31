@@ -1,6 +1,6 @@
 {
-  "minApkVersionCode": 27,
-  "latestApkVersion": "1.3.23",
+  "minApkVersionCode": 28,
+  "latestApkVersion": "1.3.24",
   "apkUrl": "https://github.com/NitinPrakash2/Music/releases/latest/download/Relaxify.apk",
-  "message": "v1.3.23 brings iOS Liquid Glass Software Update popup, background auto-update checks, real-time 3-dot blur, and multi-client audio reliability."
+  "message": "v1.3.24 brings symmetrical 54dp nav dock circles, smoother morph animation, dynamic playlist options, and crisp HD full-screen artwork."
 }
