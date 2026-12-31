@@ -44,6 +44,16 @@ export const updateNativeMediaState = (state) => {
   RelaxifyAudio.updateMediaState(state).catch(() => {});
 };
 
+export const updateNativeGlassUi = (state) => {
+  if (!isNativeAndroid()) return;
+  RelaxifyAudio.updateGlassUi(state).catch(() => {});
+};
+
+export const refreshNativeGlassBackdrop = () => {
+  if (!isNativeAndroid()) return;
+  RelaxifyAudio.refreshGlassBackdrop().catch(() => {});
+};
+
 export const stopNativeMediaService = () => {
   if (!isNativeAndroid()) return;
   RelaxifyAudio.stopMediaService().catch(() => {});

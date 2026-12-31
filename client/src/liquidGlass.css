@@ -5,7 +5,7 @@
 ═══════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --lg-blur: 20px;
+  --lg-blur: 12px;
   --lg-sat: 180%;
 }
 
@@ -468,23 +468,29 @@ body .np-vol-pct {
 
 /* Now Playing Sheet & Overlay */
 body .np-overlay {
-  animation: overlay-in 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: none !important;
+  background: rgba(6, 7, 10, 0.54) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
 }
 body .np-card {
-  animation: card-up 0.46s cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: transform, opacity;
+  animation: none !important;
+  background: rgba(14, 15, 20, 0.56) !important;
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  will-change: transform, clip-path, opacity;
+}
+body .np-card-dim {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 11, 15, 0.46) 0%,
+    rgba(var(--np-rgb, 30, 215, 96), 0.14) 28%,
+    rgba(10, 11, 14, 0.68) 62%,
+    rgba(8, 9, 12, 0.86) 100%
+  ) !important;
 }
 body .np-card.closing {
-  animation: card-down 0.34s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-}
-
-@media (max-width: 640px) {
-  body .np-card {
-    animation: card-up-mobile 0.46s cubic-bezier(0.32, 0.72, 0, 1);
-  }
-  body .np-card.closing {
-    animation: card-down-mobile 0.32s cubic-bezier(0.32, 0.72, 0, 1) forwards;
-  }
+  animation: none !important;
 }
 
 /* Popovers & Dropdown Menus */
@@ -495,25 +501,18 @@ body .track-menu-dropdown {
   transform-origin: top right;
 }
 
-/* Move .topbar backdrop-filter to ::before so child dropdowns/buttons can blur page content in Chromium */
+/* Topbar: subtle top scrim instead of ::before z-index:-1 backdrop-filter so child dropdowns sample .content directly */
 body .topbar {
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: linear-gradient(180deg, rgba(16, 18, 24, 0.78) 0%, rgba(12, 14, 18, 0.52) 72%, rgba(12, 14, 18, 0) 100%) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border-bottom: none !important;
 }
 body .topbar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: rgba(18, 19, 20, 0.72);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  pointer-events: none;
-  transition: background 0.35s ease;
+  display: none !important;
 }
-body .topbar.scrolled::before {
-  background: rgba(14, 15, 18, 0.88);
+body .topbar.scrolled {
+  background: linear-gradient(180deg, rgba(12, 13, 17, 0.9) 0%, rgba(12, 13, 17, 0.58) 78%, transparent 100%) !important;
 }
 
 body .topbar-search-pill {
@@ -524,19 +523,24 @@ body .topbar-search-pill.focused svg {
   color: #ffffff !important;
 }
 
-/* Remove transform from .topbar-account-menu so it never creates a Backdrop Root blocking .topbar-account-card blur */
+/* Remove transform & opacity transition from .topbar-account-menu so .topbar-account-card blurs instantly from frame 1 */
 body .topbar-account-menu,
 body .topbar-account-wrap.open .topbar-account-menu,
 body .topbar-account-wrap:hover .topbar-account-menu {
   transform: none !important;
+  transition: none !important;
 }
 
 body .topbar-account-card {
-  background: linear-gradient(180deg, rgba(22, 24, 28, 0.78) 0%, rgba(14, 15, 18, 0.82) 100%);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 18px 44px rgba(0, 0, 0, 0.6);
+  position: relative;
+  background: linear-gradient(180deg, rgba(28, 30, 38, 0.62) 0%, rgba(14, 16, 22, 0.68) 100%);
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 18px 44px rgba(0, 0, 0, 0.58);
 }
 
 body .topbar-account-pill {
@@ -885,6 +889,686 @@ body .bar-progress-fill {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
+   BITCHORD / APPLE MUSIC iOS 26 UI — Floating Nav, Mini-Player & Full-Screen NP
+═══════════════════════════════════════════════════════════════════════ */
+.ios-bottom-progressive-blur,
+.ios-bottom-nav-wrap,
+.np-cover-hero,
+.np-meta-actions,
+.np-vol-horizontal,
+.np-bottom-dock,
+.np-mesh-bg {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body .app-ambient-backdrop {
+    filter: blur(42px) saturate(1.7) brightness(0.45) !important;
+    opacity: 0.52;
+    transform: scale(1.12) translateZ(0);
+    will-change: auto;
+  }
+
+  body .track-card {
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(18, 20, 25, 0.68) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px rgba(0, 0, 0, 0.36);
+  }
+
+  body .content {
+    padding-bottom: 148px !important;
+  }
+
+  /* Progressive Blur Bottom Scrim */
+  .ios-bottom-progressive-blur {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 118px;
+    pointer-events: none;
+    z-index: 95;
+    background: linear-gradient(
+      to top,
+      rgba(8, 9, 12, 0.58) 0%,
+      rgba(8, 9, 12, 0.24) 52%,
+      transparent 100%
+    );
+  }
+
+  /* Floating Bottom Nav Bar + Search Circle */
+  .ios-bottom-nav-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    z-index: 120;
+    pointer-events: none;
+  }
+
+  /* Hide duplicate Search trigger in mobile topbar (bottom floating Search circle handles it) */
+  body .topbar-search-ios:not(.open) .topbar-search-trigger {
+    display: none !important;
+  }
+
+  .ios-bottom-nav-pill {
+    pointer-events: auto;
+    position: relative;
+    width: calc(100% - 62px);
+    max-width: calc(100% - 62px);
+    height: 54px;
+    padding: 4px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    background: linear-gradient(180deg, rgba(28, 30, 38, 0.58) 0%, rgba(14, 16, 22, 0.66) 100%);
+    backdrop-filter: blur(18px) saturate(185%);
+    -webkit-backdrop-filter: blur(18px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      0 12px 32px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    transition:
+      max-width 0.44s cubic-bezier(0.22, 1.12, 0.36, 1),
+      width 0.44s cubic-bezier(0.22, 1.12, 0.36, 1),
+      padding 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ios-bottom-nav-pill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    background: radial-gradient(
+      140px circle at var(--glass-x, 50%) var(--glass-y, 0%),
+      rgba(255, 255, 255, 0.2),
+      transparent 70%
+    );
+    mix-blend-mode: screen;
+  }
+
+  .ios-bottom-nav-wrap.collapsed .ios-bottom-nav-pill {
+    width: 112px;
+    max-width: 112px;
+    padding: 4px;
+  }
+
+  .ios-nav-expanded-row {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    opacity: 1;
+    transition: opacity 0.18s ease 0.08s;
+  }
+  .ios-nav-expanded-row.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+  }
+
+  .ios-nav-collapsed-pill {
+    position: absolute;
+    inset: 4px;
+    border-radius: 999px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.86);
+    pointer-events: none;
+    transition: opacity 0.2s ease 0.1s, transform 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+  }
+  .ios-nav-collapsed-pill::before {
+    display: none !important;
+  }
+  .ios-nav-collapsed-pill.visible {
+    opacity: 1;
+    transform: scale(1);
+    pointer-events: auto;
+  }
+
+  .ios-nav-droplet {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 20%;
+    border-radius: 999px;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.07) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+      0 4px 14px rgba(0, 0, 0, 0.35);
+    transition: transform 0.48s cubic-bezier(0.22, 1.24, 0.36, 1);
+    will-change: transform;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .ios-nav-droplet.dragging {
+    transition: transform 0.08s linear;
+  }
+
+  .ios-nav-tab {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 44px;
+    border-radius: 999px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: rgba(255, 255, 255, 0.58);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 0 4px !important;
+    cursor: pointer;
+    z-index: 2;
+    transition: color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .ios-nav-tab::before {
+    display: none !important;
+  }
+  .ios-nav-tab svg {
+    flex-shrink: 0;
+  }
+  .ios-nav-tab.active {
+    color: #ffffff;
+  }
+
+  .ios-nav-droplet-glint {
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: radial-gradient(
+      ellipse 85% 60% at 50% 25%,
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(255, 255, 255, 0.1) 50%,
+      transparent 78%
+    );
+    pointer-events: none;
+    animation: iosNavDropletBounce 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes iosNavDropletBounce {
+    0%   { opacity: 0.95; transform: scaleX(1.28) scaleY(0.82); }
+    48%  { opacity: 0.7; transform: scaleX(0.94) scaleY(1.06); }
+    100% { opacity: 0.25; transform: scaleX(1) scaleY(1); }
+  }
+
+  .ios-nav-search-circle {
+    pointer-events: auto;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    background: linear-gradient(180deg, rgba(28, 30, 38, 0.58) 0%, rgba(14, 16, 22, 0.66) 100%);
+    backdrop-filter: blur(18px) saturate(185%);
+    -webkit-backdrop-filter: blur(18px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      0 12px 32px rgba(0, 0, 0, 0.5);
+    transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease;
+  }
+  .ios-nav-search-circle:active {
+    transform: scale(0.92);
+  }
+
+  /* Floating Mini-Player Pill above Bottom Nav */
+  body .player-bar {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(max(12px, env(safe-area-inset-bottom, 12px)) + 64px) !important;
+    height: 54px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    padding: 0 10px 0 8px !important;
+    gap: 10px !important;
+    background: linear-gradient(180deg, rgba(28, 30, 38, 0.6) 0%, rgba(14, 16, 22, 0.68) 100%) !important;
+    backdrop-filter: blur(18px) saturate(185%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(185%) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+      0 12px 32px rgba(0, 0, 0, 0.52) !important;
+  }
+  body .player-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    background: radial-gradient(
+      160px circle at var(--glass-x, 50%) var(--glass-y, 0%),
+      rgba(255, 255, 255, 0.18),
+      transparent 70%
+    );
+    mix-blend-mode: screen;
+  }
+  body .player-bar .bar-progress {
+    top: auto;
+    bottom: 0;
+    left: 20px;
+    right: 20px;
+    height: 2px;
+    border-radius: 999px;
+  }
+  body .player-bar .bar-thumb-wrap,
+  body .player-bar .bar-thumb-wrap img {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+  }
+  body .player-bar .bar-right {
+    display: none !important;
+  }
+  body .player-bar .bar-center {
+    gap: 4px;
+  }
+  body .player-bar .bar-center .bar-skip:first-child {
+    display: none;
+  }
+  body .player-bar .bar-play {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Full-Screen Apple Music / BitChord Now Playing */
+  body .np-overlay {
+    padding: 0 !important;
+  }
+  body .np-card {
+    width: 100vw !important;
+    height: 100dvh !important;
+    max-width: none !important;
+    max-height: none !important;
+    border-radius: 0;
+    border: none !important;
+  }
+  body .np-card-body {
+    height: 100%;
+    padding: max(14px, env(safe-area-inset-top, 14px)) 20px max(22px, env(safe-area-inset-bottom, 22px)) !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body .np-header .np-header-right {
+    display: none;
+  }
+  .np-art-wrap {
+    display: none !important;
+  }
+
+  /* Animated Mesh Gradient Background */
+  .np-mesh-bg {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .np-mesh-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(72px);
+    opacity: 0.55;
+    will-change: transform;
+  }
+  .np-mesh-blob.b1 {
+    width: 78vw;
+    height: 78vw;
+    top: -10%;
+    left: -14%;
+    background: radial-gradient(circle, rgba(var(--np-rgb, 30, 215, 96), 0.72), transparent 70%);
+    animation: meshDriftA 14s ease-in-out infinite alternate;
+  }
+  .np-mesh-blob.b2 {
+    width: 82vw;
+    height: 82vw;
+    bottom: -12%;
+    right: -16%;
+    background: radial-gradient(circle, rgba(var(--np-rgb2, 22, 156, 70), 0.68), transparent 70%);
+    animation: meshDriftB 17s ease-in-out infinite alternate;
+  }
+  @keyframes meshDriftA {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(18%, 14%, 0) scale(1.14); }
+  }
+  @keyframes meshDriftB {
+    0%   { transform: translate3d(0, 0, 0) scale(1.06); }
+    100% { transform: translate3d(-16%, -12%, 0) scale(0.94); }
+  }
+
+  /* Edge-to-Edge Cover Art */
+  .np-cover-hero {
+    display: block;
+    position: relative;
+    width: calc(100% + 40px);
+    margin: 0 -20px 2px;
+    aspect-ratio: 16 / 10;
+    max-height: 33dvh;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  body .np-controls {
+    gap: 14px !important;
+    margin: 2px 0 !important;
+  }
+  .np-cover-hero img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .np-cover-hero-fade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.35) 0%, transparent 22%, transparent 62%, rgba(12, 12, 14, 0.92) 100%);
+    pointer-events: none;
+  }
+
+  /* Apple Music Meta Row */
+  .np-meta.np-meta-apple {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left !important;
+    margin: 4px 0 8px !important;
+  }
+  .np-meta-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .np-meta-apple .np-title {
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    text-align: left !important;
+  }
+  .np-meta-apple .np-ch {
+    text-align: left !important;
+    margin-top: 2px !important;
+  }
+  .np-meta-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .np-meta-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    cursor: pointer;
+  }
+
+  /* Horizontal Volume Bar */
+  .np-vol-horizontal {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 4px;
+  }
+  .np-vol-h-icon {
+    color: rgba(255, 255, 255, 0.65);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .np-vol-range {
+    flex: 1;
+    accent-color: #ffffff;
+    height: 4px;
+    cursor: pointer;
+  }
+
+  /* Bottom 3-Icon Dock */
+  .np-bottom-dock {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding-top: 6px;
+  }
+  .np-dock-btn {
+    width: 44px;
+    height: 36px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.65);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .np-dock-btn.active {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   HOME MOOD CHIPS & HORIZONTAL CAROUSEL (BitChord Style)
+═══════════════════════════════════════════════════════════════════════ */
+.home-mood-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0 14px;
+}
+.home-mood-chips::-webkit-scrollbar {
+  display: none;
+}
+.home-mood-chip {
+  flex-shrink: 0;
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.home-mood-chip.active,
+.home-mood-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+.home-mood-chip:active {
+  transform: scale(0.94);
+}
+
+@media (max-width: 768px) {
+  body .playlist-grid {
+    display: flex !important;
+    overflow-x: auto !important;
+    gap: 12px !important;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  body .playlist-grid::-webkit-scrollbar {
+    display: none;
+  }
+  body .playlist-grid .track-card {
+    flex: 0 0 46vw !important;
+    min-width: 156px;
+    max-width: 190px;
+    scroll-snap-align: start;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SHIMMER SKELETON LOADERS & PHONE-RESPONSIVE SEARCH GRID
+═══════════════════════════════════════════════════════════════════════ */
+@keyframes rxSkelShimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.rx-skel {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 200% 100%;
+  animation: rxSkelShimmer 1.45s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+.rx-skel-page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rx-skel-chips {
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+}
+.rx-skel-chip {
+  height: 32px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.rx-skel-hero {
+  width: 100%;
+  height: 220px;
+  border-radius: 18px;
+}
+.rx-skel-heading {
+  width: 165px;
+  height: 20px;
+  border-radius: 8px;
+}
+.rx-skel-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.rx-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.rx-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rx-skel-thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+}
+.rx-skel-line {
+  height: 12px;
+  border-radius: 6px;
+}
+.rx-skel-line.sm {
+  height: 10px;
+}
+.rx-skel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rx-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+}
+.rx-skel-row-img {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .rx-skel-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .rx-skel-grid,
+  body .search-page .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  body .search-page .track-info {
+    padding: 8px 10px 10px;
+  }
+  body .search-page .track-title {
+    font-size: 12.5px;
+  }
+  body .search-page .track-channel {
+    font-size: 11px;
+  }
+}
+
+
+
+
+/* ═══════════════════════════════════════════════════════════════════════
    SIDEBAR & MOBILE DRAWER — iOS Frosted Liquid Glass
 ═══════════════════════════════════════════════════════════════════════ */
 body .rx-glass-drawer,
@@ -952,6 +1636,55 @@ body svg.lucide-heart[fill="#1ed760"] {
 body button:hover svg.lucide-heart[fill="#1ed760"] {
   transform: scale(1.14);
   filter: drop-shadow(0 2px 8px rgba(255, 255, 255, 0.34)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Native Android Hybrid RenderEffect Glass:
+   Floating bottom nav & mini-player are rendered natively via NativeGlassOverlay (RenderNode + RenderEffect),
+   so hide WebView duplicates and keep WebView popovers cleanly readable. */
+html.is-android .app-ambient-backdrop {
+  display: none !important;
+}
+html.is-android .topbar {
+  background: linear-gradient(180deg, rgba(18, 20, 26, 0.74) 0%, rgba(16, 18, 24, 0.42) 76%, rgba(12, 14, 18, 0) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.is-android .ios-bottom-nav-wrap,
+html.is-android .ios-bottom-progressive-blur,
+html.is-android .player-bar {
+  display: none !important;
+}
+html.is-android .track-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.is-android .topbar-account-card {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html.is-android .track-play,
+html.is-android .track-more-btn,
+html.is-android .hero-play-btn,
+html.is-android .hero-like-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.12) 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+html.is-android .np-sleep-sheet,
+html.is-android .track-menu-dropdown {
+  background: linear-gradient(180deg, rgba(24, 26, 34, 0.92) 0%, rgba(14, 15, 20, 0.96) 100%) !important;
 }
 
 

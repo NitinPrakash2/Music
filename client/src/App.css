@@ -890,7 +890,7 @@ button { cursor: pointer; border: none; background: none; }
   background: rgba(255, 255, 255, 0.06);
 }
 .side-track-row.active .side-track-title {
-  color: #1ed760;
+  color: #ffffff;
 }
 .side-track-thumb {
   position: relative;

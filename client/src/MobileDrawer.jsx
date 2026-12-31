@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { X, Home, Heart, Plus, ListMusic, Trash2, Radio, Mic2, Flame } from 'lucide-react'
 import { usePlaylists } from './PlaylistContext'
 
-export default function MobileDrawer({ open, onClose, user, liked, navigate, onLogout, currentRoute }) {
-  const { playlists, loaded, fetchPlaylists, createPlaylist, deletePlaylist } = usePlaylists()
+export default function MobileDrawer({ open, onClose, liked, navigate, currentRoute }) {
+  const { playlists, createPlaylist, deletePlaylist } = usePlaylists()
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [showInput, setShowInput] = useState(false)

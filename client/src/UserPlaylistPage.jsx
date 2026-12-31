@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Loader2, ListMusic, Play, Shuffle, Repeat, AudioLines, Pause, MinusCircle } from 'lucide-react'
+import { ListMusic, Play, Shuffle, Repeat, AudioLines, Pause, MinusCircle } from 'lucide-react'
 import { apiFetch } from './api'
 import { usePlaylists } from './PlaylistContext'
 import { getCachedDuration, useMissingDurations } from './format'
+import { SkeletonRows } from './Skeleton'
 
 const decodeHtml = (s = '') => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')
 
@@ -65,8 +66,8 @@ export default function UserPlaylistPage({ playlistId, onPlayTrack, onSetQueue, 
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '50vh' }}>
-        <Loader2 size={38} className="spin" style={{ color: '#1ed760' }} />
+      <div className="collection-page">
+        <SkeletonRows count={7} />
       </div>
     )
   }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { Flame, Play, Shuffle, Loader2, Heart, AudioLines } from 'lucide-react'
+import { Flame, Play, Shuffle, Heart, AudioLines } from 'lucide-react'
 import { getCachedDuration, useMissingDurations } from './format'
+import { SkeletonRows } from './Skeleton'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -81,9 +82,7 @@ export default function TrendsPage({ onPlayTrack, activeItem, isPlaying, liked, 
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 48, color: '#1ed760' }}>
-          <Loader2 size={28} className="spin" />
-        </div>
+        <SkeletonRows count={7} />
       ) : (
         <div className="collection-panel">
           <div className="collection-table-head">

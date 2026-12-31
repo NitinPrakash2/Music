@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Loader2, AlertCircle, Play, Pause, Heart } from 'lucide-react';
+import { AlertCircle, Play, Pause, Heart } from 'lucide-react';
 import { getCachedDuration, useMissingDurations } from './format';
+import { SkeletonRows } from './Skeleton';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -41,9 +42,8 @@ export default function Playlist({ type, onPlayTrack, activeItem, isPlaying, dow
 
   if (loading) {
     return (
-      <div className="playlist-loading">
-        <Loader2 size={30} className="spin" />
-        <p>Loading playlist...</p>
+      <div className="playlist-page">
+        <SkeletonRows count={8} />
       </div>
     );
   }

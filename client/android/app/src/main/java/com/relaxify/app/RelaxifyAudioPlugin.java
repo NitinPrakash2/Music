@@ -84,6 +84,50 @@ public class RelaxifyAudioPlugin extends Plugin {
         activePlugin = new java.lang.ref.WeakReference<>(this);
     }
 
+    @PluginMethod
+    public void updateGlassUi(PluginCall call) {
+        NativeGlassOverlay overlay = MainActivity.getGlassOverlay();
+        if (overlay != null) {
+            boolean visible = Boolean.TRUE.equals(call.getBoolean("visible", false));
+            String route = call.getString("route", "/");
+            boolean navCollapsed = Boolean.TRUE.equals(call.getBoolean("navCollapsed", false));
+            boolean hasTrack = Boolean.TRUE.equals(call.getBoolean("hasTrack", false));
+            String title = call.getString("title", "");
+            String channel = call.getString("channel", "");
+            String thumbnail = call.getString("thumbnail", "");
+            boolean isPlaying = Boolean.TRUE.equals(call.getBoolean("isPlaying", false));
+            Double prog = call.getDouble("progress", 0.0);
+            float progress = prog != null ? prog.floatValue() : 0f;
+            boolean accountOpen = Boolean.TRUE.equals(call.getBoolean("accountOpen", false));
+            Double accL = call.getDouble("accLeft", 0.0);
+            Double accT = call.getDouble("accTop", 0.0);
+            Double accR = call.getDouble("accRight", 0.0);
+            Double accB = call.getDouble("accBottom", 0.0);
+            String userName = call.getString("userName", "");
+            String userEmail = call.getString("userEmail", "");
+            overlay.updateState(
+                visible, route, navCollapsed, hasTrack, title, channel, thumbnail, isPlaying, progress,
+                accountOpen,
+                accL != null ? accL.floatValue() : 0f,
+                accT != null ? accT.floatValue() : 0f,
+                accR != null ? accR.floatValue() : 0f,
+                accB != null ? accB.floatValue() : 0f,
+                userName, userEmail
+            );
+            overlay.scheduleBackdropCapture();
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void refreshGlassBackdrop(PluginCall call) {
+        NativeGlassOverlay overlay = MainActivity.getGlassOverlay();
+        if (overlay != null) {
+            overlay.scheduleBackdropCapture();
+        }
+        call.resolve();
+    }
+
     public static void emitMediaAction(String action, long seekMs) {
         RelaxifyAudioPlugin plugin = activePlugin != null ? activePlugin.get() : null;
         if (plugin != null) {

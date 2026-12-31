@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Mic2, Play, Shuffle, Loader2, Heart, AudioLines, Search } from 'lucide-react'
+import { Mic2, Play, Shuffle, Heart, AudioLines, Search } from 'lucide-react'
 import { getCachedDuration, useMissingDurations } from './format'
 import SuggestBar from './SuggestBar'
+import { SkeletonRows } from './Skeleton'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -238,9 +239,7 @@ export default function ArtistsPage({ recentlyPlayed = [], onPlayTrack, activeIt
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 48, color: '#1ed760' }}>
-          <Loader2 size={28} className="spin" />
-        </div>
+        <SkeletonRows count={7} />
       ) : (
         <div className="collection-panel">
           <div className="collection-table-head">

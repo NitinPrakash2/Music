@@ -3,6 +3,7 @@ import { Loader2, Play, Pause, Heart, MoreVertical, Music } from 'lucide-react';
 import TrackMenu from './TrackMenu';
 import { fmtDuration } from './format';
 import { prewarmStreams } from './nativeAudio';
+import { SkeletonGrid } from './Skeleton';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -141,7 +142,7 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
     setLoading(false);
   };
 
-  if (loading) return <div className="search-loading"><Loader2 size={28} className="spin" /><p>Searching...</p></div>;
+  if (loading) return <div className="search-page"><SkeletonGrid count={8} /></div>;
 
   return (
     <div className="search-page">
@@ -162,29 +163,23 @@ export default function Search({ searchQuery, onPlayTrack, activeItem, isPlaying
         </div>
       )}
       {results.length > 0 && (
-        <>
-          <div className="results-header">
-            <h2>Results for "{searchQuery}"</h2>
-            <span>{results.length} tracks</span>
-          </div>
-          <div className="grid">
-            {results.map(item => (
-              <SearchCard
-                key={item.videoId}
-                item={item}
-                list={results}
-                activeItem={activeItem}
-                isPlaying={isPlaying}
-                downloading={downloading}
-                liked={liked}
-                onPlayTrack={onPlayTrack}
-                onToggleLike={onToggleLike}
-                menuOpen={menuOpen}
-                setMenuOpen={setMenuOpen}
-              />
-            ))}
-          </div>
-        </>
+        <div className="grid">
+          {results.map(item => (
+            <SearchCard
+              key={item.videoId}
+              item={item}
+              list={results}
+              activeItem={activeItem}
+              isPlaying={isPlaying}
+              downloading={downloading}
+              liked={liked}
+              onPlayTrack={onPlayTrack}
+              onToggleLike={onToggleLike}
+              menuOpen={menuOpen}
+              setMenuOpen={setMenuOpen}
+            />
+          ))}
+        </div>
       )}
       {results.length === 0 && !loading && !error && (
         <div className="empty">

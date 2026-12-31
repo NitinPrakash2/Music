@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import TrackMenu from './TrackMenu';
 import { getCachedDuration, useMissingDurations } from './format';
+import { SkeletonHome } from './Skeleton';
 
 const API = import.meta.env.VITE_API_URL || '';
 
@@ -83,14 +84,10 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
   const [playlists, setPlaylists] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [syncing, setSyncing] = useState(false);
-  const [lastSync, setLastSync] = useState(null);
   const [menuOpen, setMenuOpen] = useState(null);
   const [heroIdx, setHeroIdx] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const [recommended, setRecommended] = useState([]);
-  const [recReason, setRecReason] = useState('');
-  const [recAi, setRecAi] = useState(false);
   const homeRef = useRef(null);
 
   const heroSlides = playlists.trending || [];
@@ -180,7 +177,6 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
     const searchQueries = (recentSearches || []).map(s => typeof s === 'string' ? s : s.query).filter(Boolean);
     if (!recentlyPlayed.length && !searchQueries.length && !likedTracks.length) {
       setRecommended([]);
-      setRecReason('');
       return;
     }
 
@@ -192,8 +188,6 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
           const parsed = JSON.parse(cached);
           if (parsed?.tracks?.length) {
             setRecommended(parsed.tracks);
-            setRecReason(parsed.reason || '');
-            setRecAi(Boolean(parsed.aiPowered));
             return;
           }
         }
@@ -215,8 +209,6 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
         if (cancelled) return;
         const tracks = Array.isArray(d.tracks) ? d.tracks.slice(0, 6) : [];
         setRecommended(tracks);
-        setRecReason(d.reason || '');
-        setRecAi(Boolean(d.aiPowered));
         if (tracks.length > 0) {
           try { sessionStorage.setItem(cacheKey, JSON.stringify({ tracks, reason: d.reason || '', aiPowered: Boolean(d.aiPowered) })); } catch {}
         }
@@ -241,19 +233,15 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
 
   const fetchPlaylists = async (forceFresh = false) => {
     try {
-      setSyncing(true);
       setError('');
       const res = await fetch(`${API}/api/playlists/all${forceFresh ? '?fresh=1' : ''}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load playlists');
       setPlaylists(data);
       setLoading(false);
-      setLastSync(new Date());
     } catch (err) {
       setError(err.message);
       setLoading(false);
-    } finally {
-      setSyncing(false);
     }
   };
 
@@ -279,7 +267,7 @@ export default function Home({ onPlayTrack, activeItem, isPlaying, downloading, 
     ...(playlists.party || []).slice(0, 4),
   ]);
 
-  if (loading) return <div className="home-loading"><Loader2 size={32} className="spin" /><p>Loading playlists...</p></div>;
+  if (loading) return <div className="home"><SkeletonHome /></div>;
   if (error) return <div className="home-error"><AlertCircle size={32} /><p>{error}</p><button onClick={() => { setLoading(true); setError(''); fetchPlaylists(); }}>Retry</button></div>;
 
   const currentSlide = heroSlides[heroIdx];

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Home, Heart, Plus, ListMusic, Trash2, Radio, Mic2, Flame } from 'lucide-react'
 import { usePlaylists } from './PlaylistContext'
 
-export default function Sidebar({ user, liked, onPlayTrack, activeItem, isPlaying, onLogout, navigate, currentRoute }) {
+export default function Sidebar({ liked, navigate, currentRoute }) {
   const { playlists, loaded, fetchPlaylists, createPlaylist, deletePlaylist } = usePlaylists()
   const [newPlaylistName, setNewPlaylistName] = useState('')
   const [creating, setCreating] = useState(false)

@@ -9,14 +9,12 @@ export default function Auth({ onAuth, onBack }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
-  const [dropletAnim, setDropletAnim] = useState('');
   const [dragPct, setDragPct] = useState(null);
   const toggleRef = useRef(null);
   const dragStartRef = useRef(null);
 
   const switchMode = (nextMode) => {
     if (nextMode === mode) return;
-    setDropletAnim(nextMode === 'signup' ? 'to-signup' : 'to-login');
     setMode(nextMode);
     setError('');
   };

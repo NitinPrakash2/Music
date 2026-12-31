@@ -1,12 +1,14 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
+import { LazyMotion, domAnimation, m } from 'framer-motion'
 import {
   Search as SearchIcon, X, History, LogOut, UserCog,
   SkipBack, SkipForward, Play, Pause, Loader2,
   Heart, ChevronUp, ChevronDown, VolumeX, Volume1, Volume2,
-  Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music, ListOrdered
+  Shuffle, Repeat, Repeat1, Download, WifiOff, RefreshCw, ListPlus, Mic2, Moon, ChevronRight, Music, ListOrdered,
+  Home as HomeIcon, Radio as RadioIcon, Flame, MoreHorizontal
 } from 'lucide-react'
 import TrackMenu from './TrackMenu'
-import { resolveStreamUrl, prewarmStreams, triggerTrackDownload, updateNativeMediaState, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
+import { resolveStreamUrl, prewarmStreams, triggerTrackDownload, updateNativeMediaState, updateNativeGlassUi, onNativeMediaAction, isNativeAndroid } from './nativeAudio'
 import Home from './Home'
 import Search from './Search'
 import Playlist from './Playlist'
@@ -21,7 +23,6 @@ import Auth from './Auth'
 import Sidebar from './Sidebar'
 import { apiFetch } from './api'
 import { PlaylistProvider, usePlaylists } from './PlaylistContext'
-import MobileDrawer from './MobileDrawer'
 import { extractThumbnailTheme } from './colorExtract'
 
 const API = import.meta.env.VITE_API_URL || ''
@@ -41,7 +42,7 @@ function AppInner() {
   const [landed, setLanded] = useState(() => !!localStorage.getItem('rx_token'))
   const [showAuth, setShowAuth] = useState(false)
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('rx_user') || 'null'))
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen] = useState(true)
   const [route, setRoute] = useState(() => window.location.hash.slice(1) || '/')
   const [activeItem, setActiveItem] = useState(null)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -59,7 +60,65 @@ function AppInner() {
   const [showVol, setShowVol] = useState(false)
   const [showCard, setShowCard] = useState(false)
   const [cardClosing, setCardClosing] = useState(false)
+  const [npThumbInset, setNpThumbInset] = useState(null)
+  const playerBarRef = useRef(null)
+  const barThumbRef = useRef(null)
+  const npHeroRef = useRef(null)
+  const npThumbRectRef = useRef(null)
   const [queueMenuOpen, setQueueMenuOpen] = useState(false)
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  const [navDragging, setNavDragging] = useState(false)
+  const [navDragPct, setNavDragPct] = useState(null)
+  const lastScrollTopRef = useRef(0)
+  const navPillRef = useRef(null)
+  const navDragStartRef = useRef(null)
+
+  const NAV_TABS = [
+    { path: '/', label: 'Home', Icon: HomeIcon },
+    { path: '/radio', label: 'Radio', Icon: RadioIcon },
+    { path: '/artists', label: 'Artists', Icon: Mic2 },
+    { path: '/trends', label: 'Trends', Icon: Flame },
+    { path: '/liked', label: 'Library', Icon: Heart },
+  ]
+
+  const updateNavFromClientX = (clientX, shouldNavigate = true) => {
+    const el = navPillRef.current
+    if (!el || navCollapsed) return
+    const rect = el.getBoundingClientRect()
+    const innerW = rect.width - 8
+    if (innerW <= 0) return
+    const relX = Math.max(0, Math.min(innerW, clientX - rect.left - 4))
+    const slotW = innerW / NAV_TABS.length
+    const maxPct = (NAV_TABS.length - 1) * 100
+    const pct = Math.max(0, Math.min(maxPct, ((relX - slotW / 2) / slotW) * 100))
+    setNavDragPct(pct)
+    if (shouldNavigate) {
+      const idx = Math.max(0, Math.min(NAV_TABS.length - 1, Math.floor((relX / innerW) * NAV_TABS.length)))
+      if (NAV_TABS[idx] && route !== NAV_TABS[idx].path) {
+        navigate(NAV_TABS[idx].path)
+      }
+    }
+  }
+
+  const handleContentScroll = (e) => {
+    const st = e.currentTarget.scrollTop
+    const delta = st - lastScrollTopRef.current
+    if (searchOpen && !searchQuery.trim() && (delta > 6 || st > 40)) {
+      setSearchOpen(false)
+      setSearchFocused(false)
+      setShowRecentSearches(false)
+      setShowSuggestions(false)
+      searchInputRef.current?.blur()
+    }
+    if (st < 32) {
+      if (navCollapsed) setNavCollapsed(false)
+    } else if (delta > 8 && st > 48) {
+      if (!navCollapsed) setNavCollapsed(true)
+    } else if (delta < -8) {
+      if (navCollapsed) setNavCollapsed(false)
+    }
+    lastScrollTopRef.current = st
+  }
 
   useEffect(() => {
     const onPlayNext = (e) => {
@@ -97,7 +156,6 @@ function AppInner() {
   const [showRecentSearches, setShowRecentSearches] = useState(false)
   const [searchSuggestions, setSearchSuggestions] = useState([])
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [npMenuOpen, setNpMenuOpen] = useState(false)
@@ -143,6 +201,7 @@ function AppInner() {
   const cardDragYRef = useRef(0)
   const suppressSuggestionsRef = useRef(false)
   const accountWrapRef = useRef(null)
+  const accountCardRef = useRef(null)
   const npMenuBtnRef = useRef(null)
   const activeLyricRef = useRef(null)
 
@@ -337,6 +396,74 @@ function AppInner() {
     }
   }, [activeLyricIdx, showLyrics, showCard])
 
+  // Mark document root for native Android hybrid RenderEffect glass
+  useEffect(() => {
+    if (isNativeAndroid()) {
+      document.documentElement.classList.add('is-android')
+    }
+  }, [])
+
+  // Handle taps & gestures from NativeGlassOverlay
+  useEffect(() => {
+    if (!isNativeAndroid()) return
+    window.__rxNativeAction = (type, payload) => {
+      if (type === 'nav' && payload) {
+        setNavCollapsed(false)
+        navigate(payload)
+      } else if (type === 'expandNav') {
+        setNavCollapsed(false)
+      } else if (type === 'search') {
+        setNavCollapsed(false)
+        setSearchOpen(true)
+        setTimeout(() => searchInputRef.current?.focus(), 80)
+      } else if (type === 'openCard') {
+        openCard()
+      } else if (type === 'togglePlay') {
+        togglePlay()
+      } else if (type === 'next') {
+        playNextRef.current?.(true)
+      } else if (type === 'manageAccount') {
+        setAccountMenuOpen(false)
+        navigate('/account')
+      } else if (type === 'signOut') {
+        setAccountMenuOpen(false)
+        handleLogout()
+      } else if (type === 'closeAccount') {
+        setAccountMenuOpen(false)
+      }
+    }
+    return () => { delete window.__rxNativeAction }
+  })
+
+  // Sync live state to NativeGlassOverlay (RenderEffect blur on Android 12+)
+  useEffect(() => {
+    if (!isNativeAndroid()) return
+    const visible = Boolean(user && landed && !showCard && !updateRequired && isOnline && !searchOpen)
+    let accRect = null
+    if (accountMenuOpen && accountCardRef.current) {
+      const r = accountCardRef.current.getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) accRect = r
+    }
+    updateNativeGlassUi({
+      visible,
+      route: route || '/',
+      navCollapsed,
+      hasTrack: Boolean(activeItem),
+      title: activeItem?.title || '',
+      channel: activeItem?.channel || '',
+      thumbnail: activeItem?.thumbnail || '',
+      isPlaying,
+      progress: Number.isFinite(progress) ? progress / 100 : 0,
+      accountOpen: Boolean(accountMenuOpen && accRect),
+      accLeft: accRect ? accRect.left : 0,
+      accTop: accRect ? accRect.top : 0,
+      accRight: accRect ? accRect.right : 0,
+      accBottom: accRect ? accRect.bottom : 0,
+      userName: user?.name || '',
+      userEmail: user?.email || '',
+    })
+  }, [user, landed, showCard, updateRequired, isOnline, accountMenuOpen, searchOpen, route, navCollapsed, activeItem?.videoId, activeItem?.title, activeItem?.channel, activeItem?.thumbnail, isPlaying, progress])
+
   // Sync native Android Foreground Media Service & lock-screen notification
   useEffect(() => {
     if (!activeItem?.videoId) return
@@ -437,7 +564,6 @@ function AppInner() {
       if (npMenuOpen) { setNpMenuOpen(false); return true }
       if (showVol) { setShowVol(false); return true }
       if (showCard) { closeCard(); return true }
-      if (drawerOpen) { setDrawerOpen(false); return true }
       if (accountMenuOpen) { setAccountMenuOpen(false); return true }
       if (searchOpen || searchFocused || showSuggestions || showRecentSearches) {
         setSearchOpen(false)
@@ -456,7 +582,7 @@ function AppInner() {
       return false
     }
     return () => { delete window.__rxHandleBack }
-  }, [sleepMenuOpen, npMenuOpen, showVol, showCard, drawerOpen, accountMenuOpen, searchOpen, searchFocused, showSuggestions, showRecentSearches])
+  }, [sleepMenuOpen, npMenuOpen, showVol, showCard, accountMenuOpen, searchOpen, searchFocused, showSuggestions, showRecentSearches])
 
   useEffect(() => {
     if (user) {
@@ -1103,26 +1229,6 @@ function AppInner() {
     } catch {}
   }
 
-  const playRelatedAutoplay = async (cur) => {
-    if (!cur?.videoId) { setIsPlaying(false); return }
-    try {
-      const cleanChannel = (cur.channel || '').replace(/\s*-\s*Topic$/i, '').replace(/\b(Official|VEVO)\b/gi, '').trim()
-      const isLabel = /^(t-series|zee music|saregama|sony music|speed records|tips official|yrf|eros now)/i.test(cleanChannel)
-      const titleHint = (cur.title || '').split(/[|\-(]/)[0].trim()
-      const qStr = isLabel || !cleanChannel ? `${titleHint} ${cleanChannel} songs`.trim() : `${cleanChannel} hit songs`
-      const res = await fetch(`${API}/api/search?q=${encodeURIComponent(qStr)}`)
-      const data = await res.json()
-      const list = (data.results || []).filter(r => r.videoId && r.videoId !== cur.videoId)
-      const fresh = list.filter(r => !playedHistoryRef.current.has(r.videoId))
-      const pool = fresh.length ? fresh : list
-      if (!pool.length) { setIsPlaying(false); return }
-      const pick = pool[Math.floor(Math.random() * pool.length)]
-      play(pick)
-    } catch {
-      setIsPlaying(false)
-    }
-  }
-
   const playNext = async (manual = false) => {
     if (manual) consecutiveSkipRef.current = 0
     const q = queueRef.current
@@ -1176,20 +1282,94 @@ function AppInner() {
   playNextRef.current = playNext
   playPrevRef.current = playPrev
 
+  const openCard = () => {
+    if (!activeItem) return
+    if (typeof window !== 'undefined' && window.innerWidth <= 640 && playerBarRef.current) {
+      npThumbRectRef.current = barThumbRef.current?.getBoundingClientRect() || null
+      const r = playerBarRef.current.getBoundingClientRect()
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const top = Math.max(0, Math.round(r.top))
+      const right = Math.max(0, Math.round(vw - r.right))
+      const bottom = Math.max(0, Math.round(vh - r.bottom))
+      const left = Math.max(0, Math.round(r.left))
+      setNpThumbInset(`inset(${top}px ${right}px ${bottom}px ${left}px round 32px)`)
+    } else {
+      npThumbRectRef.current = null
+      setNpThumbInset(null)
+    }
+    setCardClosing(false)
+    setCardDismissing(false)
+    setCardDragY(0)
+    setShowCard(true)
+  }
+
+  useLayoutEffect(() => {
+    if (!showCard || cardClosing || !npThumbRectRef.current || !npHeroRef.current) return
+    const heroEl = npHeroRef.current
+    const thumbRect = npThumbRectRef.current
+    const heroRect = heroEl.getBoundingClientRect()
+    if (!heroRect.width || !heroRect.height) return
+
+    const dx = (thumbRect.left + thumbRect.width / 2) - (heroRect.left + heroRect.width / 2)
+    const dy = (thumbRect.top + thumbRect.height / 2) - (heroRect.top + heroRect.height / 2)
+    const sx = thumbRect.width / heroRect.width
+    const sy = thumbRect.height / heroRect.height
+
+    heroEl.style.transition = 'none'
+    heroEl.style.transformOrigin = 'center center'
+    heroEl.style.transform = `translate3d(${dx}px, ${dy}px, 0px) scale(${sx}, ${sy})`
+    heroEl.style.borderRadius = '50%'
+    void heroEl.offsetWidth
+
+    const rafId = requestAnimationFrame(() => {
+      heroEl.style.transition = 'transform 0.54s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.54s cubic-bezier(0.22, 1, 0.36, 1)'
+      heroEl.style.transform = 'translate3d(0px, 0px, 0px) scale(1, 1)'
+      heroEl.style.borderRadius = '0px'
+    })
+    return () => cancelAnimationFrame(rafId)
+  }, [showCard, cardClosing])
+
   const closeCard = (fromDrag = false) => {
+    if (cardClosing || cardDismissing) return
     setSleepMenuOpen(false)
     setShowVol(false)
     if (fromDrag) {
       setCardDismissing(true)
-      setCardDragY(typeof window !== 'undefined' ? window.innerHeight : 800)
       setTimeout(() => {
         setShowCard(false)
         setCardDismissing(false)
         setCardDragY(0)
-      }, 320)
+      }, 360)
     } else {
+      if (typeof window !== 'undefined' && window.innerWidth <= 640 && playerBarRef.current) {
+        const r = playerBarRef.current.getBoundingClientRect()
+        const vw = window.innerWidth
+        const vh = window.innerHeight
+        setNpThumbInset(`inset(${Math.max(0, Math.round(r.top))}px ${Math.max(0, Math.round(vw - r.right))}px ${Math.max(0, Math.round(vh - r.bottom))}px ${Math.max(0, Math.round(r.left))}px round 32px)`)
+
+        if (npHeroRef.current && barThumbRef.current) {
+          const heroEl = npHeroRef.current
+          const thumbRect = barThumbRef.current.getBoundingClientRect()
+          const heroRect = heroEl.getBoundingClientRect()
+          if (heroRect.width && heroRect.height) {
+            const dx = (thumbRect.left + thumbRect.width / 2) - (heroRect.left + heroRect.width / 2)
+            const dy = (thumbRect.top + thumbRect.height / 2) - (heroRect.top + heroRect.height / 2)
+            const sx = thumbRect.width / heroRect.width
+            const sy = thumbRect.height / heroRect.height
+            heroEl.style.transition = 'transform 0.46s cubic-bezier(0.32, 0.72, 0, 1), border-radius 0.46s cubic-bezier(0.32, 0.72, 0, 1)'
+            heroEl.style.transformOrigin = 'center center'
+            heroEl.style.transform = `translate3d(${dx}px, ${dy}px, 0px) scale(${sx}, ${sy})`
+            heroEl.style.borderRadius = '50%'
+          }
+        }
+      }
       setCardClosing(true)
-      setTimeout(() => { setShowCard(false); setCardClosing(false); setCardDragY(0) }, 340)
+      setTimeout(() => {
+        setShowCard(false)
+        setCardClosing(false)
+        setCardDragY(0)
+      }, 480)
     }
   }
 
@@ -1268,67 +1448,90 @@ function AppInner() {
   if (updateRequired) {
     return (
       <div style={{
-        minHeight: '100vh', background: '#08080a', color: '#fff',
+        minHeight: '100dvh',
+        background: 'radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.08) 0%, rgba(14, 15, 19, 0.96) 52%, #07080a 100%)',
+        color: '#fff',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-        padding: 28, textAlign: 'center', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif"
+        padding: 24, textAlign: 'center', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
+        position: 'relative', overflow: 'hidden',
       }}>
         <div style={{
-          width: 74, height: 74, borderRadius: 22, marginBottom: 20,
-          background: 'rgba(30, 215, 96,0.12)', border: '1px solid rgba(30, 215, 96,0.32)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#1ed760'
+          position: 'relative', width: '100%', maxWidth: 360,
+          padding: '34px 24px 28px', borderRadius: 28,
+          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(22, 24, 30, 0.68) 100%)',
+          backdropFilter: 'blur(14px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(14px) saturate(180%)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 24px 64px rgba(0, 0, 0, 0.65)',
+          display: 'flex', flexDirection: 'column', alignItems: 'center',
         }}>
-          <Download size={34} />
-        </div>
-        <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 10 }}>Update Required</h1>
-        <p style={{ fontSize: 14, color: '#a1a1aa', maxWidth: 340, lineHeight: 1.65, marginBottom: 24 }}>
-          {updateRequired.message}
-        </p>
-        <div style={{
-          fontSize: 12, color: '#1ed760', background: 'rgba(30, 215, 96,0.1)',
-          border: '1px solid rgba(30, 215, 96,0.25)', borderRadius: 999,
-          padding: '6px 14px', marginBottom: 24, fontWeight: 700
-        }}>
-          Latest Version: v{updateRequired.latestVersion}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, width: '100%', maxWidth: 260 }}>
-          {updateRequired.apkUrl && (
-            <a
-              href={updateRequired.apkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => {
-                e.preventDefault()
-                window.open(updateRequired.apkUrl, '_system') || window.open(updateRequired.apkUrl, '_blank')
-              }}
+          <div style={{
+            width: 72, height: 72, borderRadius: 22, marginBottom: 20,
+            background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.24)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.35)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff',
+          }}>
+            <Download size={32} strokeWidth={2} />
+          </div>
+          <h1 style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 8 }}>
+            New Release Ready
+          </h1>
+          <p style={{ fontSize: 13.5, color: 'rgba(255, 255, 255, 0.66)', maxWidth: 300, lineHeight: 1.6, marginBottom: 20 }}>
+            {updateRequired.message}
+          </p>
+          <div style={{
+            fontSize: 12, color: 'rgba(255, 255, 255, 0.9)',
+            background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.18)',
+            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.24)',
+            borderRadius: 999, padding: '6px 14px', marginBottom: 24, fontWeight: 700,
+          }}>
+            Version v{updateRequired.latestVersion}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: '100%' }}>
+            {updateRequired.apkUrl && (
+              <a
+                href={updateRequired.apkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => {
+                  e.preventDefault()
+                  window.open(updateRequired.apkUrl, '_system') || window.open(updateRequired.apkUrl, '_blank')
+                }}
+                style={{
+                  width: '100%',
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                  padding: '13px 22px', borderRadius: 999, textDecoration: 'none',
+                  background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.1) 100%)',
+                  border: '1px solid rgba(255, 255, 255, 0.32)',
+                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px rgba(0, 0, 0, 0.4)',
+                  color: '#ffffff',
+                  fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+                }}
+              >
+                <Download size={16} />
+                Download New Version
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={checkAppUpdate}
+              disabled={checkingUpdate}
               style={{
                 width: '100%',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                padding: '13px 24px', borderRadius: 100, border: 'none', textDecoration: 'none',
-                background: 'linear-gradient(135deg,#1ed760,#169c46)', color: '#05190d',
-                fontSize: 13.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
-                boxShadow: '0 8px 24px rgba(30, 215, 96, 0.35)'
+                padding: '11px 22px', borderRadius: 999,
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: 'rgba(255, 255, 255, 0.8)',
+                fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
               }}
             >
-              <Download size={16} />
-              Download New Version
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={checkAppUpdate}
-            disabled={checkingUpdate}
-            style={{
-              width: '100%',
-              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              padding: '11px 24px', borderRadius: 100,
-              border: '1px solid rgba(255,255,255,0.12)',
-              background: 'rgba(255,255,255,0.06)', color: '#e4e4e7',
-              fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit'
-            }}
-          >
-            <RefreshCw size={15} className={checkingUpdate ? 'spin' : ''} />
-            {checkingUpdate ? 'Checking...' : 'Check Again'}
-          </button>
+              <RefreshCw size={15} className={checkingUpdate ? 'spin' : ''} />
+              {checkingUpdate ? 'Checking...' : 'Check Again'}
+            </button>
+          </div>
         </div>
       </div>
     )
@@ -1373,6 +1576,7 @@ function AppInner() {
   if (!landed) return <Landing onEnter={handleEnter} onSignIn={() => { setShowAuth(true); setLanded(true) }} />
 
   return (
+    <>
     <div className="layout">
       <style>{`
         .sidebar-wrap {
@@ -1428,15 +1632,10 @@ function AppInner() {
             currentRoute={route}
           />
         </div>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', position: 'relative', minWidth: 0 }}>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'clip', position: 'relative', minWidth: 0 }}>
           <div className={`topbar${searchOpen ? ' search-open' : ''}`}>
-            {/* Left: mobile drawer hamburger + logo (shown on mobile) */}
+            {/* Left: logo (shown on mobile) */}
             <div className="topbar-left-group">
-              <button className="mobile-hamburger" onClick={() => setDrawerOpen(true)}>
-                <span className="hamburger-line" />
-                <span className="hamburger-line" />
-                <span className="hamburger-line" />
-              </button>
               <div className="topbar-left desktop-hidden" onClick={() => navigate('/')}>
                 <img src="/logo.svg" alt="Relaxify" className="topbar-logo-icon" style={{ borderRadius: 8 }} />
                 <span className="topbar-logo-text">Relax<span>ify</span></span>
@@ -1534,7 +1733,7 @@ function AppInner() {
                 </div>
 
                 <div className="topbar-account-menu">
-                  <div className="topbar-account-card">
+                  <div className="topbar-account-card" ref={accountCardRef}>
                     <div className="topbar-account-info">
                       <div className="topbar-account-avatar lg">{user?.name?.[0]?.toUpperCase()}</div>
                       <div style={{ minWidth: 0 }}>
@@ -1560,6 +1759,7 @@ function AppInner() {
         <div
           ref={contentRef}
           className="content"
+          onScroll={handleContentScroll}
           style={showCard ? { overflowY: 'hidden' } : undefined}
           onTouchStart={(e) => {
             if ((contentRef.current?.scrollTop || 0) <= 2 && !pullRefreshing && e.touches.length === 1) {
@@ -1640,10 +1840,21 @@ function AppInner() {
               </div>
             </div>
           )}
-          {content}
+          <LazyMotion features={domAnimation}>
+            <m.div
+              key={route}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              style={{ width: '100%' }}
+            >
+              {content}
+            </m.div>
+          </LazyMotion>
         </div>
         </div>
       </div>
+    </div>
 
       <audio
         ref={audioRef}
@@ -1693,7 +1904,6 @@ function AppInner() {
             return
           }
           const rep = repeatRef.current
-          const q = queueRef.current
           const cur = activeItemRef.current
           if (rep === 'one') {
             audioRef.current.currentTime = 0
@@ -1716,13 +1926,22 @@ function AppInner() {
         }}
       />
 
-      <div className={`player-bar${activeItem ? ' visible' : ''}`}>
+      <div
+        className={`player-bar${activeItem ? ' visible' : ''}`}
+        ref={playerBarRef}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          if (!r.width || !r.height) return
+          e.currentTarget.style.setProperty('--glass-x', `${Math.round(((e.clientX - r.left) / r.width) * 100)}%`)
+          e.currentTarget.style.setProperty('--glass-y', `${Math.round(((e.clientY - r.top) / r.height) * 100)}%`)
+        }}
+      >
         <div className="bar-progress" ref={barSeekRef} onMouseDown={handleBarSeek}>
           <div className="bar-progress-fill" style={{ width: `${progress}%` }} />
         </div>
 
-        <div className="bar-left" onClick={() => activeItem && setShowCard(true)}>
-          <div className="bar-thumb-wrap">
+        <div className="bar-left" onClick={openCard}>
+          <div className="bar-thumb-wrap" ref={barThumbRef}>
             {activeItem && <img src={activeItem.thumbnail} alt="" />}
             {isPlaying && (
               <div className="bar-eq">
@@ -1736,7 +1955,7 @@ function AppInner() {
           </div>
         </div>
 
-        <div className="bar-center">
+        <div className="bar-center" onClick={e => e.stopPropagation()}>
           <button className="bar-skip" onClick={playPrev}><SkipBack size={20} /></button>
           <button className="bar-play" onClick={togglePlay} disabled={downloading || buffering}>
             {downloading || buffering
@@ -1769,7 +1988,7 @@ function AppInner() {
           >
             <Heart size={19} fill={liked[activeItem?.videoId] ? '#1ed760' : 'none'} />
           </button>
-          <button className="bar-expand" onClick={() => setShowCard(true)}>
+          <button className="bar-expand" onClick={openCard}>
             <ChevronUp size={20} />
           </button>
         </div>
@@ -1777,78 +1996,236 @@ function AppInner() {
         {streamError && <p className="bar-err">{streamError}</p>}
       </div>
 
-{showCard && activeItem && (
-        <div
-          className={`np-overlay${cardClosing ? ' closing' : ''}`}
-          style={(cardDragY > 0 || cardDismissing) ? {
-            opacity: cardDismissing ? 0 : Math.max(0.15, 1 - cardDragY / 440),
-            transition: cardDismissing ? 'opacity 0.3s cubic-bezier(0.32, 0.72, 0, 1)' : 'none',
-          } : undefined}
-          onClick={() => closeCard(false)}
-        >
-          <div
-            className={`np-card${cardClosing ? ' closing' : ''}`}
-            style={{
-              '--np-rgb': npTheme.rgb,
-              '--np-rgb2': npTheme.rgb2,
-              '--np-fg': npTheme.fg,
-              ...((cardDragY > 0 || cardDismissing) ? {
-                transform: `translate3d(0, ${cardDragY}px, 0) scale(${cardDismissing ? 0.96 : Math.max(0.95, 1 - cardDragY / 3200)})`,
-                transition: (cardDragStartRef.current !== null && !cardDismissing) ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
-              } : {}),
+      {/* iOS 26 / BitChord Floating Liquid Glass Bottom Nav (Mobile) */}
+      <LazyMotion features={domAnimation}>
+        <div className="ios-bottom-progressive-blur" aria-hidden="true" />
+        <div className={`ios-bottom-nav-wrap${navCollapsed ? ' collapsed' : ''}`}>
+          <nav
+            ref={navPillRef}
+            className="ios-bottom-nav-pill"
+            aria-label="Primary Navigation"
+            onPointerDown={(e) => {
+              if (navCollapsed) return
+              navDragStartRef.current = { x: e.clientX, moved: false }
             }}
-            onClick={e => e.stopPropagation()}
-            onTouchStart={(e) => {
-              if (e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
-              cardDragStartRef.current = e.touches[0].clientY
-              cardDragYRef.current = 0
-            }}
-            onTouchMove={(e) => {
-              if (cardDragStartRef.current === null) return
-              const dy = e.touches[0].clientY - cardDragStartRef.current
-              if (dy > 0) {
-                cardDragYRef.current = dy
-                setCardDragY(dy)
+            onPointerMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              if (r.width && r.height) {
+                e.currentTarget.style.setProperty('--glass-x', `${Math.round(((e.clientX - r.left) / r.width) * 100)}%`)
+                e.currentTarget.style.setProperty('--glass-y', `${Math.round(((e.clientY - r.top) / r.height) * 100)}%`)
               }
-            }}
-            onTouchEnd={() => {
-              if (cardDragStartRef.current === null) return
-              cardDragStartRef.current = null
-              const dragged = cardDragYRef.current
-              cardDragYRef.current = 0
-              if (dragged > 75) closeCard(true)
-              else setCardDragY(0)
-            }}
-            onTouchCancel={() => { cardDragStartRef.current = null; cardDragYRef.current = 0; setCardDragY(0) }}
-            onMouseDown={(e) => {
-              if (e.button !== 0 || e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
-              const startY = e.clientY
-              cardDragStartRef.current = startY
-              cardDragYRef.current = 0
-              const onMove = (ev) => {
-                const dy = ev.clientY - startY
-                if (dy > 0) {
-                  cardDragYRef.current = dy
-                  setCardDragY(dy)
-                }
+              const start = navDragStartRef.current
+              if (!start || navCollapsed) return
+              if (!start.moved && Math.abs(e.clientX - start.x) > 8) {
+                start.moved = true
+                setNavDragging(true)
               }
-              const onUp = () => {
-                window.removeEventListener('mousemove', onMove)
-                window.removeEventListener('mouseup', onUp)
-                cardDragStartRef.current = null
-                const dragged = cardDragYRef.current
-                cardDragYRef.current = 0
-                if (dragged > 75) closeCard(true)
-                else setCardDragY(0)
-              }
-              window.addEventListener('mousemove', onMove)
-              window.addEventListener('mouseup', onUp)
+              if (start.moved) updateNavFromClientX(e.clientX, true)
+            }}
+            onPointerUp={() => {
+              navDragStartRef.current = null
+              setNavDragging(false)
+              setNavDragPct(null)
+            }}
+            onPointerCancel={() => {
+              navDragStartRef.current = null
+              setNavDragging(false)
+              setNavDragPct(null)
             }}
           >
-            <div className="np-card-bg" style={{ backgroundImage: `url(${activeItem.thumbnail})` }} />
-            <div className="np-card-dim" />
+            {(() => {
+              const isTabActive = (path) => {
+                if (path === '/') return route === '/' || route.startsWith('/playlist/')
+                if (path === '/liked') return route === '/liked' || route.startsWith('/my-playlist/')
+                return route === path || route.startsWith(path + '/')
+              }
+              const rawIdx = NAV_TABS.findIndex(t => isTabActive(t.path))
+              const activeIdx = rawIdx >= 0 ? rawIdx : 0
+              const activeTab = NAV_TABS[activeIdx]
+              const ActiveIcon = activeTab.Icon
+              return (
+                <>
+                  <div className={`ios-nav-expanded-row${navCollapsed ? ' hidden' : ''}`}>
+                    <div
+                      className={`ios-nav-droplet${navDragging ? ' dragging' : ''}`}
+                      style={{
+                        transform: navDragPct !== null
+                          ? `translate3d(${navDragPct}%, 0, 0) scaleX(1.12) scaleY(0.9)`
+                          : `translate3d(${activeIdx * 100}%, 0, 0)`,
+                      }}
+                    >
+                      <span key={route} className="ios-nav-droplet-glint" />
+                    </div>
+                    {NAV_TABS.map(({ path, label, Icon }) => {
+                      const active = isTabActive(path)
+                      return (
+                        <button
+                          key={path}
+                          type="button"
+                          className={`ios-nav-tab${active ? ' active' : ''}`}
+                          onClick={() => { setNavCollapsed(false); navigate(path) }}
+                        >
+                          <Icon size={18} strokeWidth={active ? 2.3 : 1.9} />
+                          <span>{label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    className={`ios-nav-collapsed-pill${navCollapsed ? ' visible' : ''}`}
+                    onClick={() => setNavCollapsed(false)}
+                  >
+                    <ActiveIcon size={18} strokeWidth={2.2} />
+                    <span>{activeTab.label}</span>
+                  </button>
+                </>
+              )
+            })()}
+          </nav>
 
-            <div className="np-card-body">
+          <button
+            type="button"
+            className={`ios-nav-search-circle${searchOpen ? ' active' : ''}`}
+            aria-label="Search"
+            onClick={() => {
+              setNavCollapsed(false)
+              setSearchOpen(true)
+              setTimeout(() => searchInputRef.current?.focus(), 80)
+            }}
+          >
+            <SearchIcon size={19} strokeWidth={2.1} />
+          </button>
+        </div>
+      </LazyMotion>
+
+      <LazyMotion features={domAnimation}>
+        {showCard && activeItem && (
+          <m.div
+            key="np-overlay"
+            className="np-overlay"
+            initial={{ opacity: 0 }}
+            animate={(cardClosing || cardDismissing)
+              ? { opacity: 0 }
+              : { opacity: cardDragY > 0 ? Math.max(0.15, 1 - cardDragY / 440) : 1 }
+            }
+            transition={(cardClosing || cardDismissing)
+              ? { duration: 0.44, delay: 0.02, ease: [0.32, 0.72, 0, 1] }
+              : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
+            }
+            onClick={() => closeCard(false)}
+          >
+            <m.div
+              className="np-card"
+              initial={npThumbInset
+                ? { clipPath: npThumbInset, opacity: 0.96, scale: 0.98 }
+                : { opacity: 0, scale: 0.94, y: 24 }
+              }
+              animate={cardDismissing
+                ? {
+                    y: typeof window !== 'undefined' ? window.innerHeight : 800,
+                    opacity: 0,
+                    scale: 0.94,
+                  }
+                : cardClosing
+                  ? (npThumbInset
+                      ? { clipPath: npThumbInset, scale: 0.98, opacity: 0 }
+                      : { opacity: 0, scale: 0.94, y: 24 })
+                  : (npThumbInset
+                      ? {
+                          clipPath: 'inset(0px 0px 0px 0px round 0px)',
+                          opacity: 1,
+                          scale: cardDragY > 0 ? Math.max(0.94, 1 - cardDragY / 2800) : 1,
+                          y: cardDragY,
+                        }
+                      : { opacity: 1, scale: 1, y: cardDragY })
+              }
+              transition={cardDragStartRef.current !== null && !cardClosing && !cardDismissing
+                ? { duration: 0 }
+                : cardDismissing
+                  ? { duration: 0.34, ease: [0.32, 0.72, 0, 1] }
+                  : cardClosing
+                    ? (npThumbInset
+                        ? {
+                            clipPath: { duration: 0.46, ease: [0.32, 0.72, 0, 1] },
+                            scale: { duration: 0.46, ease: [0.32, 0.72, 0, 1] },
+                            opacity: { duration: 0.14, delay: 0.32, ease: 'easeIn' },
+                          }
+                        : { duration: 0.28, ease: [0.32, 0.72, 0, 1] })
+                    : npThumbInset
+                      ? {
+                          clipPath: { duration: 0.54, ease: [0.22, 1, 0.36, 1] },
+                          scale: { duration: 0.54, ease: [0.22, 1, 0.36, 1] },
+                          y: { type: 'spring', stiffness: 360, damping: 32 },
+                          opacity: { duration: 0.2, ease: 'easeOut' },
+                        }
+                      : { type: 'spring', stiffness: 380, damping: 32, mass: 0.8 }
+              }
+                style={{
+                  '--np-rgb': npTheme.rgb,
+                  '--np-rgb2': npTheme.rgb2,
+                  '--np-fg': npTheme.fg,
+                }}
+                onClick={e => e.stopPropagation()}
+                onTouchStart={(e) => {
+                  if (e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
+                  cardDragStartRef.current = e.touches[0].clientY
+                  cardDragYRef.current = 0
+                }}
+                onTouchMove={(e) => {
+                  if (cardDragStartRef.current === null) return
+                  const dy = e.touches[0].clientY - cardDragStartRef.current
+                  if (dy > 0) {
+                    cardDragYRef.current = dy
+                    setCardDragY(dy)
+                  }
+                }}
+                onTouchEnd={() => {
+                  if (cardDragStartRef.current === null) return
+                  cardDragStartRef.current = null
+                  const dragged = cardDragYRef.current
+                  cardDragYRef.current = 0
+                  if (dragged > 75) closeCard(true)
+                  else setCardDragY(0)
+                }}
+                onTouchCancel={() => { cardDragStartRef.current = null; cardDragYRef.current = 0; setCardDragY(0) }}
+                onMouseDown={(e) => {
+                  if (e.button !== 0 || e.target.closest('button, input, .np-seek, .np-vol-vert, .np-lyrics-scroll, .np-sleep-backdrop')) return
+                  const startY = e.clientY
+                  cardDragStartRef.current = startY
+                  cardDragYRef.current = 0
+                  const onMove = (ev) => {
+                    const dy = ev.clientY - startY
+                    if (dy > 0) {
+                      cardDragYRef.current = dy
+                      setCardDragY(dy)
+                    }
+                  }
+                  const onUp = () => {
+                    window.removeEventListener('mousemove', onMove)
+                    window.removeEventListener('mouseup', onUp)
+                    cardDragStartRef.current = null
+                    const dragged = cardDragYRef.current
+                    cardDragYRef.current = 0
+                    if (dragged > 75) closeCard(true)
+                    else setCardDragY(0)
+                  }
+                  window.addEventListener('mousemove', onMove)
+                  window.addEventListener('mouseup', onUp)
+                }}
+              >
+                <div className="np-card-bg" style={{ backgroundImage: `url(${activeItem.thumbnail})` }} />
+                <div className="np-mesh-bg" aria-hidden="true">
+                  <span className="np-mesh-blob b1" />
+                  <span className="np-mesh-blob b2" />
+                </div>
+                <div className="np-card-dim" />
+
+                <m.div
+                  className="np-card-body"
+                  initial={false}
+                  animate={{ opacity: 1, y: 0 }}
+                >
               <div className="np-drag-handle" />
 
               <div className="np-header">
@@ -2163,18 +2540,44 @@ function AppInner() {
                   )}
                 </div>
               ) : (
-                <div className="np-art-wrap">
-                  <div className={`np-disc${isPlaying ? ' spinning' : ''}`}>
-                    <img src={activeItem.thumbnail} alt="" className="np-disc-img" />
-                    <div className="np-disc-grooves" />
-                    <div className="np-disc-hole" />
+                <>
+                  <div className="np-cover-hero" ref={npHeroRef}>
+                    <img src={activeItem.thumbnail} alt="" />
+                    <div className="np-cover-hero-fade" />
                   </div>
-                </div>
+                  <div className="np-art-wrap">
+                    <div className={`np-disc${isPlaying ? ' spinning' : ''}`}>
+                      <img src={activeItem.thumbnail} alt="" className="np-disc-img" />
+                      <div className="np-disc-grooves" />
+                      <div className="np-disc-hole" />
+                    </div>
+                  </div>
+                </>
               )}
 
-              <div className="np-meta">
-                <p className="np-title">{activeItem.title}</p>
-                <p className="np-ch">{activeItem.channel}</p>
+              <div className="np-meta np-meta-apple">
+                <div className="np-meta-text">
+                  <p className="np-title">{activeItem.title}</p>
+                  <p className="np-ch">{activeItem.channel}</p>
+                </div>
+                <div className="np-meta-actions">
+                  <button
+                    type="button"
+                    className={`np-meta-icon${liked[activeItem.videoId] ? ' active' : ''}`}
+                    onClick={e => toggleLike(e, activeItem.videoId, activeItem)}
+                    aria-label="Like"
+                  >
+                    <Heart size={18} fill={liked[activeItem.videoId] ? '#ffffff' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
+                    className="np-meta-icon"
+                    onClick={e => { e.stopPropagation(); setNpMenuOpen(v => !v) }}
+                    aria-label="More options"
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+                </div>
               </div>
 
               <div className="np-seek-wrap">
@@ -2212,22 +2615,73 @@ function AppInner() {
                 </button>
               </div>
 
-              {streamError && <p className="np-err">{streamError}</p>}
-            </div>
-          </div>
-        </div>
-      )}
-      <MobileDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        user={user}
-        liked={liked}
-        navigate={navigate}
-        onLogout={handleLogout}
-        currentRoute={route}
-      />
+              {/* Apple Music Horizontal Volume Bar + Bottom 3-Icon Dock (Mobile) */}
+              <div className="np-vol-horizontal">
+                <VolumeX size={15} className="np-vol-h-icon" onClick={() => {
+                  const next = volume > 0 ? 0 : 0.7
+                  if (audioRef.current) audioRef.current.volume = next
+                  setVolume(next)
+                }} />
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={volume}
+                  aria-label="Volume"
+                  className="np-vol-range"
+                  onChange={e => {
+                    const v = parseFloat(e.target.value)
+                    if (audioRef.current) audioRef.current.volume = v
+                    setVolume(v)
+                    try { localStorage.setItem('rx_volume', String(v)) } catch {}
+                  }}
+                />
+                <Volume2 size={15} className="np-vol-h-icon" />
+              </div>
 
-    </div>
+              <div className="np-bottom-dock">
+                <button
+                  type="button"
+                  className={`np-dock-btn${showLyrics ? ' active' : ''}`}
+                  onClick={() => setShowLyrics(v => !v)}
+                  title="Lyrics"
+                >
+                  <Mic2 size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={`np-dock-btn${(sleepTargetAt || sleepEndOfTrack || sleepMenuOpen) ? ' active' : ''}`}
+                  onClick={e => { e.stopPropagation(); setQueueMenuOpen(false); setSleepPendingMin(null); setSleepMenuOpen(v => !v) }}
+                  title="Sleep Timer"
+                >
+                  <Moon size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={`np-dock-btn${queueMenuOpen ? ' active' : ''}`}
+                  onClick={e => { e.stopPropagation(); setSleepMenuOpen(false); setQueueMenuOpen(v => !v) }}
+                  title="Up Next Queue"
+                >
+                  <ListOrdered size={18} />
+                </button>
+                <button
+                  type="button"
+                  className="np-dock-btn"
+                  onClick={() => triggerTrackDownload(activeItem, API)}
+                  title="Download Audio"
+                >
+                  <Download size={18} />
+                </button>
+              </div>
+
+              {streamError && <p className="np-err">{streamError}</p>}
+                </m.div>
+              </m.div>
+            </m.div>
+          )}
+      </LazyMotion>
+    </>
   )
 }
 

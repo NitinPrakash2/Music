@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Radio, Play, Pause, Shuffle, Loader2, Heart, AudioLines, Search } from 'lucide-react'
+import { Radio, Play, Pause, Shuffle, Heart, AudioLines, Search } from 'lucide-react'
 import { getCachedDuration, useMissingDurations } from './format'
 import SuggestBar from './SuggestBar'
+import { SkeletonRows } from './Skeleton'
 
 const API = import.meta.env.VITE_API_URL || ''
 
@@ -233,10 +234,7 @@ export default function RadioPage({ onPlayTrack, activeItem, isPlaying, liked, o
       </div>
 
       {loading ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 44, color: '#1ed760', gap: 10 }}>
-          <Loader2 size={24} className="spin" />
-          <span style={{ fontSize: 13, color: '#8b9199' }}>Tuning {selected?.name}...</span>
-        </div>
+        <SkeletonRows count={7} />
       ) : tracks.length > 0 && (
         <div className="collection-panel">
           <div className="collection-table-head">

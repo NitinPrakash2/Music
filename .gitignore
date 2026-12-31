@@ -28,3 +28,10 @@ Thumbs.db
 
 # Vercel
 .vercel
+
+# Native Compose build outputs & local archives
+client-compose/.gradle/
+client-compose/build/
+client-compose/app/build/
+client-compose/local.properties
+Relaxify-project.zip
